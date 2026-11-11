@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
+import { track } from "@vercel/analytics";
 
 import {
   ActionsControl,
@@ -38,7 +39,10 @@ function PresetGrid({ onPick }: { onPick: (design: GradientDesign, size?: [numbe
           <button
             key={preset.id}
             type="button"
-            onClick={() => onPick(structuredClone(d), preset.size)}
+            onClick={() => {
+              track("preset_applied", { preset: preset.id });
+              onPick(structuredClone(d), preset.size);
+            }}
             className="group flex flex-col gap-1 rounded-md p-1 text-left hover:bg-[color:var(--tint-5)]"
           >
             <span className="block h-11 w-full rounded-[5px] ring-1 ring-[color:var(--tint-10)] transition-transform duration-150 group-active:scale-[0.97]" style={{ background: css }} />

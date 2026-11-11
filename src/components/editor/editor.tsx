@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
+import { track } from "@vercel/analytics";
 
 import { Toaster, TooltipProvider } from "@/toolcraft/ui";
 import { useEditor, nextFreeX } from "@/store/editor";
@@ -91,6 +92,7 @@ function EditorApp() {
         const { id: frameId, result } = await createFrameFromImage(image);
         select(frameId);
         toast.success("Gradient extracted", { id, description: `${result.model} · ${Math.round(result.confidence * 100)}% match` });
+        track("image_to_gradient", { model: result.model.split(" ")[0], confidence: Math.round(result.confidence * 100) });
       } catch (error) {
         toast.error("Couldn't read that image", { id, description: error instanceof Error ? error.message : undefined });
       }

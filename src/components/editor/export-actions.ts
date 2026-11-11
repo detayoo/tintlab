@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { track } from "@vercel/analytics";
 
 import { downloadBlob, exportPng, slug } from "@/lib/gradient/export";
 import { designToCssSnippet, designToTokens } from "@/lib/gradient/css";
@@ -14,6 +15,7 @@ export async function exportFrameAs(frame: FrameNode, width: number, height: num
   try {
     const blob = await exportPng(frame.design, width, height);
     downloadBlob(blob, `${slug(frame.name)}-${width}x${height}.png`);
+    track("export_png", { target: label, width, height, mode: frame.design.mode });
     const secs = ((performance.now() - started) / 1000).toFixed(1);
     toast.success(`${label} downloaded`, { id, description: `${width} × ${height} · ${(blob.size / 1e6).toFixed(1)} MB · ${secs}s` });
   } catch (error) {
@@ -30,6 +32,7 @@ export async function copyFrameAs(frame: FrameNode, format: "css" | "json" | "he
         : JSON.stringify(designToTokens(frame.design), null, 2);
   try {
     await navigator.clipboard.writeText(text);
+    track("copy", { format });
     toast.success(format === "css" ? "CSS copied" : format === "hex" ? "Color codes copied" : "Gradient JSON copied");
   } catch {
     toast.error("Clipboard is blocked in this browser.");
