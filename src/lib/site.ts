@@ -1,11 +1,11 @@
 /** Site identity used for SEO metadata, structured data, robots and sitemap. */
 
+const PRODUCTION_URL = "https://tintlab.adedigba.online";
+
 function resolveSiteUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL;
   if (explicit) return explicit.replace(/\/$/, "");
-  // Vercel exposes the production domain at build time.
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  if (vercel) return `https://${vercel}`;
+  if (process.env.NODE_ENV === "production") return PRODUCTION_URL;
   return "http://localhost:3217";
 }
 
