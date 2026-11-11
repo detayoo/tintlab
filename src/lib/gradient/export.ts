@@ -46,7 +46,7 @@ export async function exportPng(design: GradientDesign, width: number, height: n
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas is not available in this browser.");
   ctx.putImageData(image, 0, 0);
-  // Labels use the app's typeface (Intern), resolved from the page so exports match the canvas.
+  // Labels use the app's sans typeface, resolved from the page so exports match the canvas.
   const fontFamily = getComputedStyle(document.body).fontFamily;
   if (design.labels.show) {
     const { fontSize } = labelGeometry(design, w, h);

@@ -10,9 +10,8 @@
   --text-2xs--line-height: 0.875rem;
   --text-xs-plus: 0.8125rem;
   --text-xs-plus--line-height: 1.125rem;
-  --font-sans: var(--font-intern), system-ui, sans-serif;
-  --font-mono:
-    ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-sans: var(--font-ui-sans), system-ui, sans-serif;
+  --font-mono: var(--font-ui-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --radius-xs: 0.125rem;
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -101,6 +100,13 @@
   html {
     font-family: var(--font-sans);
   }
+  /* In the base layer so utilities like font-mono can still override it. */
+  input,
+  button,
+  textarea,
+  select {
+    font-family: inherit;
+  }
   body {
     background-color: var(--canvas);
     color: var(--foreground);
@@ -119,10 +125,6 @@ body {
   overscroll-behavior: none;
 }
 
-input,
-button {
-  font-family: inherit;
-}
 
 * {
   scrollbar-width: thin;

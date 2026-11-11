@@ -3,11 +3,18 @@ import localFont from "next/font/local";
 import Script from "next/script";
 import "./globals.css";
 
-/** Intern — the app's typeface (variable: opsz + wght). */
-const intern = localFont({
-  src: "../fonts/Intern-Variable.woff2",
-  variable: "--font-intern",
+/** App typefaces (variable). Kept generic on purpose: "sans" for UI, "mono" for numbers and codes. */
+const uiSans = localFont({
+  src: "../fonts/sans.woff2",
+  variable: "--font-ui-sans",
   weight: "100 900",
+  display: "swap",
+});
+
+const uiMono = localFont({
+  src: "../fonts/mono.ttf",
+  variable: "--font-ui-mono",
+  weight: "200 900",
   display: "swap",
 });
 
@@ -29,7 +36,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem("gradient-maker:
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-theme="dark" className={`dark h-full ${intern.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={`dark h-full ${uiSans.variable} ${uiMono.variable}`} suppressHydrationWarning>
       <body className="h-full">
         <Script id="theme" strategy="beforeInteractive">
           {themeScript}
