@@ -2,7 +2,8 @@
 
 import * as React from "react";
 
-import { labelGeometry, renderDesign } from "@/lib/gradient/render";
+import { labelGeometry } from "@/lib/gradient/render";
+import { releasePreview, requestPreview } from "@/lib/gradient/preview";
 import type { GradientDesign } from "@/lib/gradient/types";
 
 const TIERS = [192, 384, 768, 1280, 1800];
@@ -14,37 +15,46 @@ function pickTier(onScreenLongSide: number, maxLongSide: number) {
 }
 
 export function FramePreview({
+  id,
   design,
   width,
   height,
   zoom,
 }: {
+  id: string;
   design: GradientDesign;
   width: number;
   height: number;
   zoom: number;
 }) {
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
+  const seqRef = React.useRef(0);
+  const drawnRef = React.useRef(0);
   const dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
   const longSide = Math.max(width, height);
-  const tier = pickTier(longSide * zoom * dpr, longSide);
+  // Mesh / frost output has no hard edges, so a lower preview resolution looks identical.
+  const smooth = (design.mode === "mesh" || design.frost?.show) && design.grain === 0;
+  const tier = Math.min(pickTier(longSide * zoom * dpr, longSide), smooth ? 768 : Infinity);
   const ratio = tier / longSide;
   const rw = Math.max(1, Math.round(width * ratio));
   const rh = Math.max(1, Math.round(height * ratio));
 
   React.useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const frame = requestAnimationFrame(() => {
-      canvas.width = rw;
-      canvas.height = rh;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      // Scale grain with resolution so the preview reads like the export.
-      ctx.putImageData(renderDesign(design, rw, rh, { grainScale: Math.min(1, 0.6 + ratio) }), 0, 0);
+    const seq = ++seqRef.current;
+    requestPreview(id, seq, design, rw, rh, Math.min(1, 0.6 + ratio), (image, doneSeq) => {
+      const canvas = canvasRef.current;
+      // Show every result newer than what's on screen, so drags stay live.
+      if (!canvas || doneSeq <= drawnRef.current) return;
+      drawnRef.current = doneSeq;
+      if (canvas.width !== image.width || canvas.height !== image.height) {
+        canvas.width = image.width;
+        canvas.height = image.height;
+      }
+      canvas.getContext("2d")?.putImageData(image, 0, 0);
     });
-    return () => cancelAnimationFrame(frame);
-  }, [design, rw, rh, ratio]);
+  }, [id, design, rw, rh, ratio]);
+
+  React.useEffect(() => () => releasePreview(id), [id]);
 
   const { fontSize, top, inset } = labelGeometry(design, width, height);
   const labels = design.labels;

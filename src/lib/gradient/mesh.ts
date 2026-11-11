@@ -4,6 +4,9 @@ import { clamp, hexToRgb, oklabToRgb, rgbToOklab, shiftHue, type RGB } from "./c
 import { hash, type RenderOptions } from "./render";
 import type { GradientDesign } from "./types";
 
+/** Coarse evaluation grid size: ¼ of the output, kept between 96 and 900 px on the long side. */
+const gridLongSide = (w: number, h: number) => Math.min(900, Math.max(96, Math.ceil(Math.max(w, h) / 4)));
+
 type Blob = { x: number; y: number; inv2r2: number; c: [number, number, number] };
 
 export function renderMesh(design: GradientDesign, w: number, h: number, options: RenderOptions): ImageData {
@@ -24,10 +27,15 @@ export function renderMesh(design: GradientDesign, w: number, h: number, options
   const warp = (design.warp / 100) * 0.12;
   const grain = (design.grain / 100) * 90 * (options.grainScale ?? 1);
 
-  for (let y = 0; y < h; y++) {
-    const v = (y + 0.5) / h;
-    for (let x = 0; x < w; x++) {
-      const u = (x + 0.5) / w;
+  // The field is very smooth, so evaluate it on a coarse grid and bilinearly upsample.
+  // Visually identical, ~10× faster, and it keeps 6K exports quick.
+  const scale = Math.min(1, gridLongSide(w, h) / Math.max(w, h));
+  const gw = Math.max(2, Math.round(w * scale)), gh = Math.max(2, Math.round(h * scale));
+  const field = new Float32Array(gw * gh * 3);
+  for (let gy = 0; gy < gh; gy++) {
+    const v = gy / (gh - 1);
+    for (let gx = 0; gx < gw; gx++) {
+      const u = gx / (gw - 1);
       // Low-frequency domain warp gives blobs organic, non-circular edges.
       const wu = u + warp * (Math.sin(v * 6.1 + 1.3) * 0.6 + Math.sin((u + v) * 3.7 + 0.4) * 0.4);
       const wv = v + warp * (Math.sin(u * 5.3 + 2.1) * 0.6 + Math.sin((u - v) * 4.1 + 1.7) * 0.4);
@@ -42,15 +50,28 @@ export function renderMesh(design: GradientDesign, w: number, h: number, options
         c1 += b.c[1] * wt;
         c2 += b.c[2] * wt;
       }
-      let rgb: RGB;
-      if (useLab) rgb = oklabToRgb([c0 / sw, c1 / sw, c2 / sw]);
-      else rgb = [c0 / sw, c1 / sw, c2 / sw];
+      const rgb: RGB = useLab ? oklabToRgb([c0 / sw, c1 / sw, c2 / sw]) : [c0 / sw, c1 / sw, c2 / sw];
+      const k = (gy * gw + gx) * 3;
+      field[k] = rgb[0];
+      field[k + 1] = rgb[1];
+      field[k + 2] = rgb[2];
+    }
+  }
+
+  const sx = (gw - 1) / Math.max(1, w - 1), sy = (gh - 1) / Math.max(1, h - 1);
+  for (let y = 0; y < h; y++) {
+    const fy = y * sy, y0 = Math.min(gh - 2, Math.floor(fy)), ty = fy - y0;
+    for (let x = 0; x < w; x++) {
+      const fx = x * sx, x0 = Math.min(gw - 2, Math.floor(fx)), tx = fx - x0;
+      const a = (y0 * gw + x0) * 3, b = a + 3, c = a + gw * 3, d = c + 3;
       const noise = hash(x, y);
       const n = noise * grain + noise * 1.2;
       const i = (y * w + x) * 4;
-      data[i] = rgb[0] + n;
-      data[i + 1] = rgb[1] + n;
-      data[i + 2] = rgb[2] + n;
+      for (let ch = 0; ch < 3; ch++) {
+        const top = field[a + ch] + (field[b + ch] - field[a + ch]) * tx;
+        const bot = field[c + ch] + (field[d + ch] - field[c + ch]) * tx;
+        data[i + ch] = top + (bot - top) * ty + n;
+      }
       data[i + 3] = 255;
     }
   }
@@ -82,6 +103,56 @@ function boxBlur(buf: Float32Array, w: number, h: number, radius: number) {
     pass(buf, tmp, true);
     pass(tmp, buf, false);
   }
+}
+
+/**
+ * Large blurs are smooth, so run them on a downsampled copy and upsample bilinearly.
+ * Small radii fall back to the exact full-resolution blur.
+ */
+function smoothBlur(buf: Float32Array, w: number, h: number, radius: number): Float32Array {
+  const factor = Math.max(1, Math.floor(radius / 3));
+  if (factor <= 1) {
+    boxBlur(buf, w, h, Math.round(radius));
+    return buf;
+  }
+  const sw = Math.max(2, Math.ceil(w / factor)), sh = Math.max(2, Math.ceil(h / factor));
+  const small = new Float32Array(sw * sh * 3);
+  const counts = new Float32Array(sw * sh);
+  for (let y = 0; y < h; y++) {
+    const yy = Math.min(sh - 1, Math.floor(y / factor));
+    for (let x = 0; x < w; x++) {
+      const xx = Math.min(sw - 1, Math.floor(x / factor));
+      const s = (yy * sw + xx), j = (y * w + x) * 3;
+      small[s * 3] += buf[j];
+      small[s * 3 + 1] += buf[j + 1];
+      small[s * 3 + 2] += buf[j + 2];
+      counts[s]++;
+    }
+  }
+  for (let s = 0; s < counts.length; s++) {
+    const c = counts[s] || 1;
+    small[s * 3] /= c;
+    small[s * 3 + 1] /= c;
+    small[s * 3 + 2] /= c;
+  }
+  boxBlur(small, sw, sh, Math.max(1, Math.round(radius / factor)));
+  const out = new Float32Array(w * h * 3);
+  for (let y = 0; y < h; y++) {
+    const fy = Math.min(sh - 1, Math.max(0, (y + 0.5) / factor - 0.5));
+    const y0 = Math.min(sh - 2, Math.floor(fy)), ty = fy - y0;
+    for (let x = 0; x < w; x++) {
+      const fx = Math.min(sw - 1, Math.max(0, (x + 0.5) / factor - 0.5));
+      const x0 = Math.min(sw - 2, Math.floor(fx)), tx = fx - x0;
+      const a = (y0 * sw + x0) * 3, b = a + 3, c = a + sw * 3, d = c + 3;
+      const j = (y * w + x) * 3;
+      for (let ch = 0; ch < 3; ch++) {
+        const top = small[a + ch] + (small[b + ch] - small[a + ch]) * tx;
+        const bot = small[c + ch] + (small[d + ch] - small[c + ch]) * tx;
+        out[j + ch] = top + (bot - top) * ty;
+      }
+    }
+  }
+  return out;
 }
 
 /** Signed distance to a rounded rectangle centered at the origin. */
@@ -124,7 +195,7 @@ export function applyGlass(image: ImageData, design: GradientDesign) {
       buf[di + 2] = data[si + 2];
     }
   }
-  boxBlur(buf, bw, bh, Math.round(rect.blur / 2));
+  const blurred = smoothBlur(buf, bw, bh, rect.blur / 2);
 
   const tint = hexToRgb(g.tint);
   const cx = (rect.x0 + rect.x1) / 2, cy = (rect.y0 + rect.y1) / 2;
@@ -152,9 +223,9 @@ export function applyGlass(image: ImageData, design: GradientDesign) {
       }
       const cover = clamp(0.5 - d); // antialiased edge
       const bi = ((y - by0) * bw + (x - bx0)) * 3;
-      let rr = buf[bi] * (1 - ta) + tint[0] * ta;
-      let gg = buf[bi + 1] * (1 - ta) + tint[1] * ta;
-      let bb = buf[bi + 2] * (1 - ta) + tint[2] * ta;
+      let rr = blurred[bi] * (1 - ta) + tint[0] * ta;
+      let gg = blurred[bi + 1] * (1 - ta) + tint[1] * ta;
+      let bb = blurred[bi + 2] * (1 - ta) + tint[2] * ta;
       if (d > -edgeW * 1.5) {
         const e = edge * 0.55;
         rr += (255 - rr) * e;
@@ -179,7 +250,7 @@ export function applyFrost(image: ImageData, design: GradientDesign) {
     buf[j + 1] = data[i + 1];
     buf[j + 2] = data[i + 2];
   }
-  boxBlur(buf, w, h, Math.round(((f.blur / 100) * m) / 2));
+  const blurred = smoothBlur(buf, w, h, ((f.blur / 100) * m) / 2);
   const tint = hexToRgb(f.tint);
   for (let y = 0; y < h; y++) {
     const fy = (y + 0.5) / h;
@@ -187,9 +258,9 @@ export function applyFrost(image: ImageData, design: GradientDesign) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4, j = (y * w + x) * 3;
       const n = hash(x, y) * 1.2; // re-dither after blurring
-      data[i] = buf[j] * (1 - ta) + tint[0] * ta + n;
-      data[i + 1] = buf[j + 1] * (1 - ta) + tint[1] * ta + n;
-      data[i + 2] = buf[j + 2] * (1 - ta) + tint[2] * ta + n;
+      data[i] = blurred[j] * (1 - ta) + tint[0] * ta + n;
+      data[i + 1] = blurred[j + 1] * (1 - ta) + tint[1] * ta + n;
+      data[i + 2] = blurred[j + 2] * (1 - ta) + tint[2] * ta + n;
     }
   }
 }

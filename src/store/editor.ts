@@ -58,6 +58,7 @@ let lastCoalesceKey: string | null = null;
 let lastCoalesceAt = 0;
 
 const STORAGE_KEY = "gradient-maker:doc:v1";
+const VIEWPORT_KEY = "gradient-maker:viewport:v1";
 
 const initialDoc = (): Doc => ({
   nodes: [
@@ -271,6 +272,16 @@ export const useEditor = create<EditorState>((set, get) => ({
       // Storage unavailable (private mode) — start fresh.
     }
     set({ hydrated: true });
+    // Restore where the viewer left the canvas (a per-browser convenience).
+    try {
+      const vp = JSON.parse(localStorage.getItem(VIEWPORT_KEY) ?? "null") as Viewport | null;
+      if (vp && Number.isFinite(vp.zoom) && vp.zoom > 0) {
+        set({ viewport: vp });
+        return;
+      }
+    } catch {
+      // ignore
+    }
     get().requestFit();
   },
 }));
@@ -278,6 +289,18 @@ export const useEditor = create<EditorState>((set, get) => ({
 // Persist the document (debounced) once hydrated.
 if (typeof window !== "undefined") {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let vpTimer: ReturnType<typeof setTimeout> | undefined;
+  useEditor.subscribe((state, prev) => {
+    if (!state.hydrated || state.viewport === prev.viewport) return;
+    clearTimeout(vpTimer);
+    vpTimer = setTimeout(() => {
+      try {
+        localStorage.setItem(VIEWPORT_KEY, JSON.stringify(state.viewport));
+      } catch {
+        // storage unavailable
+      }
+    }, 300);
+  });
   useEditor.subscribe((state, prev) => {
     if (!state.hydrated || state.doc === prev.doc) return;
     clearTimeout(timer);

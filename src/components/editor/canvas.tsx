@@ -3,7 +3,11 @@
 import * as React from "react";
 
 import { CanvasDotPattern } from "@/toolcraft/ui";
-import { useEditor, type Viewport } from "@/store/editor";
+import { toast } from "sonner";
+import { uid, useEditor, type Viewport } from "@/store/editor";
+import { downloadBlob, exportPng, slug } from "@/lib/gradient/export";
+import { designToCssSnippet } from "@/lib/gradient/css";
+import { CanvasContextMenu, type MenuItem } from "./context-menu";
 import type { CanvasNode, FrameNode } from "@/lib/gradient/types";
 import { FramePreview } from "./frame-preview";
 
@@ -53,6 +57,8 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
   const [spaceDown, setSpaceDown] = React.useState(false);
   const [dropping, setDropping] = React.useState(false);
   const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [hoverId, setHoverId] = React.useState<string | null>(null);
+  const [menu, setMenu] = React.useState<{ x: number; y: number; nodeId: string | null; world: { x: number; y: number } } | null>(null);
 
   const nodes = useEditor((s) => s.doc.nodes);
   const selectedId = useEditor((s) => s.selectedId);
@@ -70,9 +76,11 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
     return () => ro.disconnect();
   }, []);
 
-  // Zoom-to-fit when requested.
+  // Zoom-to-fit when requested (once per request, not on every resize).
+  const handledFit = React.useRef(0);
   React.useEffect(() => {
-    if (!fitRequest || size.width === 0) return;
+    if (!fitRequest || size.width === 0 || handledFit.current === fitRequest) return;
+    handledFit.current = fitRequest;
     const vp = fitViewport(useEditor.getState().doc.nodes, size.width, size.height);
     if (vp) setViewport(vp);
   }, [fitRequest, size.width, size.height, setViewport]);
@@ -172,8 +180,14 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
 
     const nodeEl = target.closest<HTMLElement>("[data-node-id]");
     if (nodeEl) {
-      const id = nodeEl.dataset.nodeId!;
+      let id = nodeEl.dataset.nodeId!;
       const node = nodes.find((n) => n.id === id)!;
+      if (e.altKey) {
+        // Alt-drag duplicates, like Figma: the copy is what moves.
+        const copy = { ...structuredClone(node), id: uid(), name: `${node.name} copy` };
+        useEditor.getState().change((doc) => ({ nodes: [...doc.nodes, copy] }));
+        id = copy.id;
+      }
       select(id);
       setDrag({ kind: "move", id, startX: world.x, startY: world.y, nodeX: node.x, nodeY: node.y, moved: false });
       return;
@@ -184,7 +198,11 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
   }
 
   function onPointerMove(e: React.PointerEvent) {
-    if (!drag) return;
+    if (!drag) {
+      const over = (e.target as HTMLElement).closest<HTMLElement>("[data-node-id]")?.dataset.nodeId ?? null;
+      if (over !== hoverId) setHoverId(over);
+      return;
+    }
     if (drag.kind === "pan") {
       setViewport({ ...drag.vp, x: drag.vp.x + e.clientX - drag.startX, y: drag.vp.y + e.clientY - drag.startY });
       return;
@@ -276,6 +294,13 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onPointerLeave={() => setHoverId(null)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        const nodeId = (e.target as HTMLElement).closest<HTMLElement>("[data-node-id]")?.dataset.nodeId ?? null;
+        if (nodeId) select(nodeId);
+        setMenu({ x: e.clientX, y: e.clientY, nodeId, world: toWorld(e.clientX, e.clientY) });
+      }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
@@ -342,7 +367,7 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
               )}
             </div>
             {node.kind === "frame" ? (
-              <FramePreview design={node.design} width={node.width} height={node.height} zoom={z} />
+              <FramePreview id={node.id} design={node.design} width={node.width} height={node.height} zoom={z} />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={node.src} alt={node.name} draggable={false} className="pointer-events-none absolute inset-0 size-full object-fill" />
@@ -350,6 +375,17 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
           </div>
         ))}
 
+        {hoverId && hoverId !== selectedId && !drag
+          ? (() => {
+              const h = nodes.find((n) => n.id === hoverId);
+              return h ? (
+                <div
+                  className="pointer-events-none absolute"
+                  style={{ left: h.x, top: h.y, width: h.width, height: h.height, outline: `${1.5 / z}px solid var(--selection)` }}
+                />
+              ) : null;
+            })()
+          : null}
         {selected ? <SelectionOverlay node={selected} zoom={z} showHandles={!drag || drag.kind !== "move"} /> : null}
         {selected?.kind === "frame" && selected.design.mode === "mesh" && tool === "move" ? (
           <MeshHandles node={selected} zoom={z} dragging={drag?.kind === "mesh" ? drag.index : null} />
@@ -371,6 +407,8 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
         ) : null}
       </div>
 
+      {menu ? <NodeMenu menu={menu} onClose={() => setMenu(null)} /> : null}
+
       {dropping ? (
         <div className="pointer-events-none absolute inset-3 grid place-items-center rounded-xl border-2 border-dashed border-[color:var(--selection)] bg-[color:color-mix(in_oklab,var(--selection)_8%,transparent)]">
           <p className="rounded-md bg-[color:var(--popover)] px-3 py-1.5 text-xs-plus">Drop to extract its gradient</p>
@@ -378,6 +416,71 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
       ) : null}
     </div>
   );
+}
+
+function NodeMenu({
+  menu,
+  onClose,
+}: {
+  menu: { x: number; y: number; nodeId: string | null; world: { x: number; y: number } };
+  onClose: () => void;
+}) {
+  const s = useEditor.getState();
+  const node = s.doc.nodes.find((n) => n.id === menu.nodeId);
+  const sep = { kind: "separator" as const };
+  let items: MenuItem[];
+  if (node?.kind === "frame") {
+    const exportAt = async (w: number, h: number) => {
+      const id = toast.loading(`Rendering ${w} × ${h}…`);
+      try {
+        downloadBlob(await exportPng(node.design, w, h), `${slug(node.name)}-${w}x${h}.png`);
+        toast.success("PNG downloaded", { id });
+      } catch {
+        toast.error("Export failed", { id });
+      }
+    };
+    items = [
+      { kind: "item", label: "Randomize colors", shortcut: "R", onSelect: () => s.randomize(node.id) },
+      { kind: "item", label: "Generate 4 variations", shortcut: "⇧R", onSelect: () => s.variations(node.id) },
+      sep,
+      { kind: "item", label: "Export PNG", shortcut: "⌘E", onSelect: () => exportAt(node.width, node.height) },
+      { kind: "item", label: "Export 4K wallpaper", onSelect: () => exportAt(3840, 2160) },
+      { kind: "item", label: "Export MacBook Pro 16″", onSelect: () => exportAt(3456, 2234) },
+      {
+        kind: "item",
+        label: "Copy as CSS",
+        onSelect: () =>
+          navigator.clipboard.writeText(designToCssSnippet(node.design, node.name)).then(
+            () => toast.success("CSS copied"),
+            () => toast.error("Clipboard is blocked in this browser."),
+          ),
+      },
+      sep,
+      { kind: "item", label: "Duplicate", shortcut: "⌘D", onSelect: () => s.duplicate(node.id) },
+      { kind: "item", label: "Bring to front", onSelect: () => s.bringToFront(node.id) },
+      { kind: "item", label: "Delete", shortcut: "⌫", danger: true, onSelect: () => s.removeNode(node.id) },
+    ];
+  } else if (node?.kind === "image") {
+    items = [
+      { kind: "item", label: "Duplicate", shortcut: "⌘D", onSelect: () => s.duplicate(node.id) },
+      { kind: "item", label: "Bring to front", onSelect: () => s.bringToFront(node.id) },
+      { kind: "item", label: "Delete", shortcut: "⌫", danger: true, onSelect: () => s.removeNode(node.id) },
+    ];
+  } else {
+    items = [
+      {
+        kind: "item",
+        label: "New frame here",
+        shortcut: "F",
+        onSelect: () => s.addFrame({ x: Math.round(menu.world.x - 540), y: Math.round(menu.world.y - 675), width: 1080, height: 1350 }),
+      },
+      { kind: "item", label: "Zoom to fit", shortcut: "⇧1", onSelect: s.requestFit },
+      sep,
+      { kind: "item", label: "Undo", shortcut: "⌘Z", disabled: s.past.length === 0, onSelect: s.undo },
+      { kind: "item", label: "Redo", shortcut: "⇧⌘Z", disabled: s.future.length === 0, onSelect: s.redo },
+    ];
+  }
+  return <CanvasContextMenu x={menu.x} y={menu.y} items={items} onClose={onClose} />;
 }
 
 function MeshHandles({ node, zoom, dragging }: { node: FrameNode; zoom: number; dragging: number | null }) {
