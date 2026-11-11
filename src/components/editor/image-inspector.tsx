@@ -85,7 +85,7 @@ export function ImageInspector({ image }: { image: ImageNode }) {
   const previewCss = result ? designToCss(designFromExtraction(result)) : undefined;
 
   return (
-    <Panel title={image.name} className="w-[312px]" contentTransitionSuppressionKey={image.id}>
+    <Panel title={image.name} className="max-h-full w-[312px] max-w-full" contentTransitionSuppressionKey={image.id}>
       <PanelSection title="Extracted gradient" description="Fitted in OKLab across linear, radial, angular and horizon models — the closest match wins.">
         <div className="flex flex-col gap-2" data-testid="extraction">
           <div className="grid grid-cols-2 gap-1.5">

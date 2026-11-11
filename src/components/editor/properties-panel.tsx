@@ -69,7 +69,8 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
   return (
     <Panel
       title={frame.name}
-      className="max-h-[calc(100dvh-1.5rem)] w-[312px]"
+      className="max-h-full w-[312px] max-w-full"
+      defaultCollapsed={isCompactScreen()}
       onResetControls={() => updateDesign(frame.id, { ...structuredClone(defaultDesign), labels: d.labels })}
       contentTransitionSuppressionKey={frame.id}
     >
@@ -402,7 +403,7 @@ function GlassSection({ frame }: { frame: FrameNode }) {
 function EmptyProperties() {
   const addFrame = useEditor((s) => s.addFrame);
   return (
-    <Panel title="Design" className="w-[312px]">
+    <Panel title="Design" className="max-h-full w-[312px] max-w-full" defaultCollapsed={isCompactScreen()}>
       <PanelSection title="Nothing selected">
         <p className="m-0 text-xs-plus leading-relaxed text-[color:var(--muted-foreground)]">
           Select a frame to tune its gradient, press <Kbd>F</Kbd> to draw a new one, or paste an image (<Kbd>⌘V</Kbd>) to pull the
@@ -420,6 +421,8 @@ function EmptyProperties() {
   );
 }
 
+const isCompactScreen = () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
+
 export function Kbd({ children }: { children: React.ReactNode }) {
   return (
     <kbd className="rounded border border-white/10 bg-white/5 px-1 py-px font-sans text-2xs text-[color:var(--foreground)]">{children}</kbd>
@@ -429,7 +432,7 @@ export function Kbd({ children }: { children: React.ReactNode }) {
 export function PropertiesPanel() {
   const node = useSelectedNode();
   return (
-    <div className="pointer-events-none absolute top-3 right-3 bottom-3 flex flex-col items-end" data-testid="properties">
+    <div className="pointer-events-none absolute top-3 right-3 bottom-[72px] left-3 flex flex-col items-end md:bottom-3 md:left-auto" data-testid="properties">
       {node?.kind === "frame" ? (
         <FrameProperties key={node.id} frame={node} />
       ) : node?.kind === "image" ? (

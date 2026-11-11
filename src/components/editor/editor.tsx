@@ -30,7 +30,20 @@ async function fileToImage(file: File): Promise<{ src: string; width: number; he
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
 
+const subscribeNoop = () => () => {};
+
+/** The editor is a client-only tool (canvas, IndexedDB, screen-size aware panels). */
+function useIsClient() {
+  return React.useSyncExternalStore(subscribeNoop, () => true, () => false);
+}
+
 export function Editor() {
+  const isClient = useIsClient();
+  if (!isClient) return <main className="fixed inset-0" style={{ background: "var(--canvas)" }} />;
+  return <EditorApp />;
+}
+
+function EditorApp() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const hydrated = useEditor((s) => s.hydrated);
   const [showHelp, setShowHelp] = React.useState(false);
