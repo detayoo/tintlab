@@ -55,6 +55,8 @@ type EditorState = {
 /** Older documents stored "Lagos / 6.00pm" as hard-coded defaults; move them to the new color labels. */
 function migrateLabels(labels: Partial<GradientDesign["labels"]> | undefined): GradientDesign["labels"] {
   const merged = { ...defaultDesign.labels, ...labels };
+  // Saved frames from before the One/Two option used a left/right pair; one label is the new default.
+  if (labels && labels.count === undefined) merged.count = 1;
   if (!labels?.source) {
     const wasOldDefault = labels?.city === "Lagos" && labels?.time === "6.00pm";
     merged.source = wasOldDefault ? "colors" : "custom";

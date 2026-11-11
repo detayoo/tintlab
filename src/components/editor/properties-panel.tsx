@@ -240,20 +240,33 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
               onValueChange={(v) => {
                 const source = v as LabelSource;
                 // Seed custom text from whatever is showing now, so switching never blanks the frame.
-                const [left, right] = labelText(d);
+                const [left = "", right = ""] = labelText(d);
                 updateDesign(frame.id, {
                   labels: { ...d.labels, source, ...(source === "custom" && !d.labels.city && !d.labels.time ? { city: left, time: right } : {}) },
                 });
               }}
             />
+            <SegmentedControl
+              name="Labels"
+              value={String(d.labels.count)}
+              options={[
+                { label: "One", value: "1" },
+                { label: "Two", value: "2" },
+              ]}
+              onValueChange={(v) => updateDesign(frame.id, { labels: { ...d.labels, count: v === "2" ? 2 : 1 } })}
+            />
             {d.labels.source === "custom" ? (
-              <TextInputControl
-                inputsPerRow={2}
-                inputs={[
-                  { name: "Left", value: d.labels.city, onValueChange: (v) => set({ labels: { ...d.labels, city: v } }, "labels.city") },
-                  { name: "Right", value: d.labels.time, onValueChange: (v) => set({ labels: { ...d.labels, time: v } }, "labels.time") },
-                ]}
-              />
+              d.labels.count === 2 ? (
+                <TextInputControl
+                  inputsPerRow={2}
+                  inputs={[
+                    { name: "Left", value: d.labels.city, onValueChange: (v) => set({ labels: { ...d.labels, city: v } }, "labels.city") },
+                    { name: "Right", value: d.labels.time, onValueChange: (v) => set({ labels: { ...d.labels, time: v } }, "labels.time") },
+                  ]}
+                />
+              ) : (
+                <TextInputControl name="Text" value={d.labels.city} onValueChange={(v) => set({ labels: { ...d.labels, city: v } }, "labels.city")} />
+              )
             ) : null}
             <ColorControl name="Text color" hex={d.labels.color} onValueChange={(v) => set({ labels: { ...d.labels, color: v.hex } }, "labels.color")} />
             <SliderControl name="Text size" min={1} max={12} step={0.1} value={d.labels.size} onValueChange={(v) => set({ labels: { ...d.labels, size: v } }, "labels.size")} />
@@ -475,7 +488,7 @@ export function Kbd({ children }: { children: React.ReactNode }) {
 export function PropertiesPanel() {
   const node = useSelectedNode();
   return (
-    <div className="pointer-events-none absolute top-3 right-3 bottom-[72px] left-3 flex flex-col items-end md:bottom-3 md:left-auto" data-testid="properties">
+    <div className="pointer-events-none absolute top-[62px] right-3 bottom-[72px] left-3 flex flex-col items-end md:bottom-3 md:left-auto" data-testid="properties">
       {node?.kind === "frame" ? (
         <FrameProperties key={node.id} frame={node} />
       ) : node?.kind === "image" ? (

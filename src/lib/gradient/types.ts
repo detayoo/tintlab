@@ -38,6 +38,8 @@ export type LabelSource = "colors" | "time" | "custom";
 export type LabelSettings = {
   show: boolean;
   source: LabelSource;
+  /** One combined label (default) or a left / right pair. */
+  count: 1 | 2;
   /** Custom left / right text (used when source is "custom"). */
   city: string;
   time: string;
@@ -119,6 +121,7 @@ export type CanvasNode = FrameNode | ImageNode;
 export const defaultLabels: LabelSettings = {
   show: true,
   source: "colors",
+  count: 1,
   city: "",
   time: "",
   color: "#FFFFFF",

@@ -77,7 +77,7 @@ export function FramePreview({
           }}
         >
           <span>{leftLabel}</span>
-          <span>{rightLabel}</span>
+          {rightLabel ? <span>{rightLabel}</span> : null}
         </div>
       ) : null}
     </div>

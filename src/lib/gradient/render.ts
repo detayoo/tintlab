@@ -212,8 +212,15 @@ export function localTime(date = new Date()): string {
   return `${h % 12 || 12}.${String(m).padStart(2, "0")}${h < 12 ? "am" : "pm"}`;
 }
 
-/** The [left, right] label strings for a design. */
-export function labelText(design: GradientDesign): [string, string] {
+/** The label strings for a design: one combined label by default, or a [left, right] pair. */
+export function labelText(design: GradientDesign): string[] {
+  const pair = labelPair(design);
+  if (design.labels.count === 2) return pair;
+  if (design.labels.source === "custom") return [pair[0]];
+  return [pair.filter(Boolean).join(design.labels.source === "colors" ? " → " : " · ")];
+}
+
+function labelPair(design: GradientDesign): [string, string] {
   const { labels } = design;
   if (labels.source === "custom") return [labels.city, labels.time];
   if (labels.source === "time") return [localCity(), localTime()];
@@ -255,8 +262,8 @@ export function drawLabels(
   ctx.font = `${labels.weight} ${fontSize}px ${fontFamily}`;
   ctx.textAlign = "left";
   const [left, right] = labelText(design);
-  ctx.fillText(left, inset, top);
+  ctx.fillText(left ?? "", inset, top);
   ctx.textAlign = "right";
-  ctx.fillText(right, width - inset, top);
+  if (right) ctx.fillText(right, width - inset, top);
   ctx.restore();
 }

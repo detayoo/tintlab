@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { MinusIcon, PlusIcon, QuestionIcon } from "@phosphor-icons/react";
 
 import { Toaster, TooltipProvider } from "@/toolcraft/ui";
 import { useEditor, nextFreeX } from "@/store/editor";
@@ -10,8 +9,9 @@ import { Canvas, fitViewport, MAX_ZOOM, MIN_ZOOM } from "./canvas";
 import { Toolbar } from "./toolbar";
 import { LayersPanel } from "./layers-panel";
 import { Kbd, PropertiesPanel } from "./properties-panel";
+import { MiniHeader } from "./mini-header";
+import { exportFrameAs } from "./export-actions";
 import { createFrameFromImage } from "./image-inspector";
-import { downloadBlob, exportPng, slug } from "@/lib/gradient/export";
 
 const MAX_IMAGE_SIDE = 2400;
 
@@ -138,8 +138,8 @@ function EditorApp() {
       }
       if (mod && key === "e" && sel?.kind === "frame") {
         e.preventDefault();
-        const blob = await exportPng(sel.design, sel.width, sel.height);
-        downloadBlob(blob, `${slug(sel.name)}-${sel.width}x${sel.height}.png`);
+        if (e.shiftKey) exportFrameAs(sel, 3840, 2160, "4K UHD");
+        else exportFrameAs(sel, sel.width, sel.height);
         return;
       }
       if (mod && (key === "=" || key === "+")) {
@@ -202,7 +202,7 @@ function EditorApp() {
           <LayersPanel />
           <PropertiesPanel />
           <Toolbar onImportImage={() => fileInputRef.current?.click()} />
-          <ZoomControls onHelp={() => setShowHelp((v) => !v)} />
+          <MiniHeader onHelp={() => setShowHelp((v) => !v)} />
           {showHelp ? <ShortcutSheet onClose={() => setShowHelp(false)} /> : null}
         </div>
         <input
@@ -223,42 +223,6 @@ function EditorApp() {
   );
 }
 
-function ZoomControls({ onHelp }: { onHelp: () => void }) {
-  const zoom = useEditor((s) => s.viewport.zoom);
-  const { setViewport, requestFit } = useEditor.getState();
-  const zoomBy = (factor: number) =>
-    setViewport((vp) => {
-      const cx = window.innerWidth / 2, cy = window.innerHeight / 2;
-      const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, vp.zoom * factor));
-      const k = z / vp.zoom;
-      return { zoom: z, x: cx - (cx - vp.x) * k, y: cy - (cy - vp.y) * k };
-    });
-  const btn =
-    "grid size-7 place-items-center rounded-md text-[color:var(--muted-foreground)] hover:bg-white/8 hover:text-[color:var(--foreground)] [&_svg]:size-3.5";
-  return (
-    <div className="toolcraft-panel-surface floating-popup-surface pointer-events-auto absolute right-[336px] bottom-4 hidden items-center gap-0.5 rounded-lg border p-0.5 xl:flex">
-      <button type="button" aria-label="Zoom out" className={btn} onClick={() => zoomBy(0.8)}>
-        <MinusIcon />
-      </button>
-      <button
-        type="button"
-        title="Zoom to fit (⇧1)"
-        onClick={requestFit}
-        className="h-7 min-w-12 rounded-md px-1.5 font-mono text-2xs tabular-nums hover:bg-white/8"
-      >
-        {Math.round(zoom * 100)}%
-      </button>
-      <button type="button" aria-label="Zoom in" className={btn} onClick={() => zoomBy(1.25)}>
-        <PlusIcon />
-      </button>
-      <div className="mx-0.5 h-4 w-px bg-white/10" />
-      <button type="button" aria-label="Keyboard shortcuts" className={btn} onClick={onHelp}>
-        <QuestionIcon />
-      </button>
-    </div>
-  );
-}
-
 const SHORTCUTS: [string, string][] = [
   ["Move", "V"],
   ["Hand / pan", "H or hold Space"],
@@ -268,6 +232,7 @@ const SHORTCUTS: [string, string][] = [
   ["Paste image → gradient", "⌘ V"],
   ["Place image", "⇧ ⌘ K"],
   ["Export frame PNG", "⌘ E"],
+  ["Export 4K wallpaper", "⇧ ⌘ E"],
   ["Duplicate", "⌘ D"],
   ["Delete", "⌫"],
   ["Undo / redo", "⌘ Z / ⇧ ⌘ Z"],
@@ -281,7 +246,7 @@ const SHORTCUTS: [string, string][] = [
 function ShortcutSheet({ onClose }: { onClose: () => void }) {
   return (
     <div
-      className="toolcraft-panel-surface floating-popup-surface pointer-events-auto absolute right-[336px] bottom-16 w-72 rounded-lg border p-3"
+      className="toolcraft-panel-surface floating-popup-surface pointer-events-auto absolute top-[60px] right-3 z-10 w-72 rounded-lg border p-3"
       role="dialog"
       aria-label="Keyboard shortcuts"
     >
