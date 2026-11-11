@@ -36,7 +36,7 @@ export function MobileNotice({ onContinue }: { onContinue: () => void }) {
       <div className="flex max-w-sm flex-col gap-3">
         <h1 className="m-0 text-xl font-semibold tracking-tight text-[color:var(--foreground)]">Made for bigger screens</h1>
         <p className="m-0 text-[15px] leading-relaxed text-[color:var(--muted-foreground)]">
-          Gradient Maker is a canvas tool, like Figma. It was built for the web on laptops and desktops, where there&rsquo;s room for the
+          Tint Lab is a canvas tool, like Figma. It was built for the web on laptops and desktops, where there&rsquo;s room for the
           canvas, the panels and the keyboard shortcuts.
         </p>
         <p className="m-0 text-[15px] leading-relaxed text-[color:var(--muted-foreground)]">

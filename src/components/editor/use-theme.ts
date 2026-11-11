@@ -3,7 +3,7 @@
 import * as React from "react";
 
 export type Theme = "light" | "dark";
-const KEY = "gradient-maker:theme";
+const KEY = "tint-lab:theme";
 
 function read(): Theme {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";

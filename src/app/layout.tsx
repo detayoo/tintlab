@@ -19,9 +19,9 @@ const uiMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Gradient Maker",
+  title: "Tint Lab",
   description:
-    "A Figma-like workspace for iterating on horizon, repeating and free-form gradients — and pulling gradients out of any image you paste.",
+    "Tint Lab — a Figma-like lab for iterating on gradients, pulling gradients out of images, and exporting crisp wallpapers up to 6K.",
 };
 
 export const viewport: Viewport = {
@@ -32,7 +32,7 @@ export const viewport: Viewport = {
 };
 
 /** Applies the saved (or system) theme before first paint to avoid a flash. */
-const themeScript = `(function(){try{var t=localStorage.getItem("gradient-maker:theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}var d=document.documentElement;d.dataset.theme=t;d.classList.toggle("dark",t==="dark")}catch(e){}})();`;
+const themeScript = `(function(){try{var t=(localStorage.getItem("tint-lab:theme")||localStorage.getItem("gradient-maker:theme"));if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}var d=document.documentElement;d.dataset.theme=t;d.classList.toggle("dark",t==="dark")}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

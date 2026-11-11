@@ -42,7 +42,7 @@ export function LayersPanel() {
           style={{ background: "linear-gradient(180deg,#7856AF 0%,#D97F6E 46%,#7CCBC2 46%,#52B536 100%)" }}
         />
         <div className="min-w-0">
-          <p className="m-0 truncate text-xs-plus font-semibold">Gradient Maker</p>
+          <p className="m-0 truncate text-xs-plus font-semibold">Tint Lab</p>
           <p className="m-0 truncate text-2xs text-[color:var(--muted-foreground)]">Drafts · auto-saved</p>
         </div>
       </div>

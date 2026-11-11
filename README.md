@@ -1,7 +1,7 @@
-# Gradient Maker
+# Tint Lab
 
-A Figma-like workspace for iterating on gradients, built with Next.js and the
-[Toolcraft](https://toolcraft.sh) UI library.
+A Figma-like lab for iterating on gradients — standalone wallpaper gradients, horizons, meshes and frosted
+washes — built with Next.js and the [Toolcraft](https://toolcraft.sh) UI library.
 
 - **Horizon, Repeating and Free modes.** Horizon splits a frame into a sky and a ground gradient with a horizon line and optional labels (gradient hex codes, local time or custom text). Repeating tiles any gradient into mirrored bands. Free gives you linear, radial, angular and diamond gradients.
 - **Mesh and Frost.** Mesh builds soft colour-blob gradients whose points you drag on the canvas. Frost turns any gradient into the soft, frosted "app sidebar" wash: blurred, with a tint veil that fades top to bottom. Start from the *Frosted sidebar* preset. An optional glass panel composites a frosted window or card on top for mockups.

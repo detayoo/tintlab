@@ -79,8 +79,11 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 let lastCoalesceKey: string | null = null;
 let lastCoalesceAt = 0;
 
-const STORAGE_KEY = "gradient-maker:doc:v1";
-const VIEWPORT_KEY = "gradient-maker:viewport:v1";
+const STORAGE_KEY = "tint-lab:doc:v1";
+const VIEWPORT_KEY = "tint-lab:viewport:v1";
+/** Keys from before the app was renamed; read once so nobody loses their canvas. */
+const LEGACY_STORAGE_KEY = "gradient-maker:doc:v1";
+const LEGACY_VIEWPORT_KEY = "gradient-maker:viewport:v1";
 
 /** Wallpaper-shaped default: MacBook Pro 16″. */
 export const DEFAULT_FRAME = { width: 3456, height: 2234 };
@@ -339,7 +342,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   hydrate: async () => {
     try {
-      const saved = await idbGet<Doc>(STORAGE_KEY);
+      const saved = (await idbGet<Doc>(STORAGE_KEY)) ?? (await idbGet<Doc>(LEGACY_STORAGE_KEY));
       if (saved?.nodes?.length) {
         // Back-fill new design fields for documents saved by older versions.
         const nodes = saved.nodes.map((n) =>
@@ -362,6 +365,7 @@ export const useEditor = create<EditorState>((set, get) => ({
           // Layout changed: forget the old camera and frame everything.
           try {
             localStorage.removeItem(VIEWPORT_KEY);
+            localStorage.removeItem(LEGACY_VIEWPORT_KEY);
           } catch {
             // ignore
           }
@@ -373,7 +377,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ hydrated: true });
     // Restore where the viewer left the canvas (a per-browser convenience).
     try {
-      const vp = JSON.parse(localStorage.getItem(VIEWPORT_KEY) ?? "null") as Viewport | null;
+      const vp = JSON.parse(localStorage.getItem(VIEWPORT_KEY) ?? localStorage.getItem(LEGACY_VIEWPORT_KEY) ?? "null") as Viewport | null;
       if (vp && Number.isFinite(vp.zoom) && vp.zoom > 0) {
         set({ viewport: vp });
         return;
