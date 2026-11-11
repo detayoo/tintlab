@@ -4,6 +4,7 @@ import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 
 import { Field } from "../../primitives";
+import { ControlFieldLabel } from "../../control-layout";
 import {
   type ControlChangeMeta,
   type ControlValueChangeHandler,
@@ -29,6 +30,8 @@ export type GradientControlProps = {
     gradientType: GradientType;
     stops: readonly GradientStop[];
   }>;
+  /** Hide the type / angle toolbar (e.g. when the host owns gradient geometry). */
+  showToolbar?: boolean;
   stops: readonly GradientStop[];
 };
 
@@ -37,6 +40,7 @@ export function GradientControl({
   gradientType: gradientTypeProp,
   name = "Gradient",
   onValueChange,
+  showToolbar = true,
   stops,
 }: GradientControlProps): React.JSX.Element {
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -107,18 +111,22 @@ export function GradientControl({
         data-slot="gradient-stops-control-main"
       >
         <div className="flex h-fit min-w-0 items-center justify-start">
-          <GradientToolbar
-            angle={angle}
-            name={name}
-            onAngleChange={controller.updateAngle}
-            onTypeChange={controller.updateGradientType}
-            type={gradientType}
-          />
+          {showToolbar ? (
+            <GradientToolbar
+              angle={angle}
+              name={name}
+              onAngleChange={controller.updateAngle}
+              onTypeChange={controller.updateGradientType}
+              type={gradientType}
+            />
+          ) : (
+            <ControlFieldLabel>{name}</ControlFieldLabel>
+          )}
         </div>
         <div className="min-w-0">
           <GradientStopsTrack
             draggingIndex={controller.draggingIndex}
-            gradient={getGradientBackground(gradientType, stops, angle)}
+            gradient={getGradientBackground(showToolbar ? gradientType : "linear", stops, showToolbar ? angle : 90)}
             onDragEnd={() => controller.setDraggingIndex(null)}
             onPointerDown={controller.handleTrackPointerDown}
             onPointerMove={controller.handleTrackPointerMove}

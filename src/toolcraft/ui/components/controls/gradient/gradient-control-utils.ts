@@ -3,7 +3,7 @@ import { getNativeColorPickerValue } from "../color/color-value-utils";
 
 export type IndexedGradientStop = GradientStop & { originalIndex: number };
 
-export const maxGradientStops = 5;
+export const maxGradientStops = 8;
 export const minGradientStops = 2;
 export const gradientTypeOptions = [
   { label: "Linear", value: "linear" },
