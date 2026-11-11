@@ -90,8 +90,8 @@ export function ImageInspector({ image }: { image: ImageNode }) {
         <div className="flex flex-col gap-2" data-testid="extraction">
           <div className="grid grid-cols-2 gap-1.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={image.src} alt="Source" className="aspect-[4/5] w-full rounded-md object-cover ring-1 ring-white/10" />
-            <div className="checkerboard aspect-[4/5] w-full overflow-hidden rounded-md ring-1 ring-white/10">
+            <img src={image.src} alt="Source" className="aspect-[4/5] w-full rounded-md object-cover ring-1 ring-[color:var(--tint-10)]" />
+            <div className="checkerboard aspect-[4/5] w-full overflow-hidden rounded-md ring-1 ring-[color:var(--tint-10)]">
               <div className="size-full" style={{ background: previewCss }} />
             </div>
           </div>

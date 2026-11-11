@@ -38,11 +38,10 @@ function PresetGrid({ onPick }: { onPick: (design: GradientDesign, size?: [numbe
           <button
             key={preset.id}
             type="button"
-            title={preset.name}
             onClick={() => onPick(structuredClone(d), preset.size)}
-            className="group flex flex-col gap-1 rounded-md p-1 text-left hover:bg-white/5"
+            className="group flex flex-col gap-1 rounded-md p-1 text-left hover:bg-[color:var(--tint-5)]"
           >
-            <span className="block h-11 w-full rounded-[5px] ring-1 ring-white/10 transition-transform duration-150 group-active:scale-[0.97]" style={{ background: css }} />
+            <span className="block h-11 w-full rounded-[5px] ring-1 ring-[color:var(--tint-10)] transition-transform duration-150 group-active:scale-[0.97]" style={{ background: css }} />
             <span className="truncate text-2xs text-[color:var(--muted-foreground)] group-hover:text-[color:var(--foreground)]">{preset.name}</span>
           </button>
         );
@@ -56,7 +55,7 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
   const d = frame.design;
   const set = (patch: Partial<GradientDesign>, key = Object.keys(patch).join(",")) =>
     updateDesign(frame.id, patch, { coalesce: `${frame.id}:${key}` });
-  const [labelsCollapsed, setLabelsCollapsed] = React.useState(false);
+  const [labelsCollapsed, setLabelsCollapsed] = React.useState(!d.labels.show);
 
   const sizeValue = `${frame.width}x${frame.height}`;
   const sizeOptions = [
@@ -107,6 +106,13 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
             />
             <SliderControl name="Horizon" min={5} max={95} step={0.1} unit="%" value={d.horizon} onValueChange={(v) => set({ horizon: v })} />
             <SliderControl name="Softness" min={0} max={100} step={1} unit="%" value={d.softness} onValueChange={(v) => set({ softness: v })} />
+            <ActionsControl
+              name="Split"
+              showLabel={false}
+              buttonColumns={1}
+              actions={[{ value: "split", label: "Split into two standalone frames" }]}
+              onAction={() => useEditor.getState().splitFrame(frame.id)}
+            />
           </>
         ) : (
           <>
@@ -225,7 +231,13 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
         />
       </PanelSection>
 
-      <PanelSection title="Labels" collapsible collapsed={labelsCollapsed} onCollapsedChange={setLabelsCollapsed}>
+      <PanelSection
+        title="Labels"
+        description="Optional text drawn into the image. Color codes are listed under each frame on the canvas instead."
+        collapsible
+        collapsed={labelsCollapsed}
+        onCollapsedChange={setLabelsCollapsed}
+      >
         <SwitchControl name="Show labels" checked={d.labels.show} onCheckedChange={(v) => set({ labels: { ...d.labels, show: v } })} />
         {d.labels.show ? (
           <>
@@ -233,9 +245,8 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
               name="Label text"
               value={d.labels.source}
               options={[
-                { label: "Colors", value: "colors" },
-                { label: "Local time", value: "time" },
                 { label: "Custom", value: "custom" },
+                { label: "Local time", value: "time" },
               ]}
               onValueChange={(v) => {
                 const source = v as LabelSource;
@@ -340,7 +351,7 @@ function MeshControls({ frame }: { frame: FrameNode }) {
               aria-label={`Edit point ${i + 1}`}
               aria-pressed={i === index}
               onClick={() => setActiveMeshPoint(i)}
-              className="size-7 rounded-full ring-1 ring-white/15 transition-transform duration-100 active:scale-95"
+              className="size-7 rounded-full ring-1 ring-[color:var(--tint-15)] transition-transform duration-100 active:scale-95"
               style={{ background: p.color, boxShadow: i === index ? "0 0 0 2px var(--popover), 0 0 0 4px var(--selection)" : undefined }}
             />
           ))}
@@ -352,7 +363,7 @@ function MeshControls({ frame }: { frame: FrameNode }) {
                 setMesh([...d.mesh, { x: 50, y: 50, color: point?.color ?? "#FFFFFF", radius: 25 }], "add");
                 setActiveMeshPoint(d.mesh.length);
               }}
-              className="grid size-7 place-items-center rounded-full border border-dashed border-white/25 text-[color:var(--muted-foreground)] hover:text-[color:var(--foreground)]"
+              className="grid size-7 place-items-center rounded-full border border-dashed border-[color:var(--tint-25)] text-[color:var(--muted-foreground)] hover:text-[color:var(--foreground)]"
             >
               +
             </button>
@@ -481,7 +492,7 @@ const isCompactScreen = () => typeof window !== "undefined" && window.matchMedia
 
 export function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="rounded border border-white/10 bg-white/5 px-1 py-px font-sans text-2xs text-[color:var(--foreground)]">{children}</kbd>
+    <kbd className="rounded border border-[color:var(--tint-10)] bg-[color:var(--tint-5)] px-1 py-px font-sans text-2xs text-[color:var(--foreground)]">{children}</kbd>
   );
 }
 

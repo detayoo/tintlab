@@ -7,7 +7,9 @@ import { toast } from "sonner";
 import { uid, useEditor, type Viewport } from "@/store/editor";
 import { downloadBlob, exportPng, slug } from "@/lib/gradient/export";
 import { designToCssSnippet } from "@/lib/gradient/css";
+import { designSwatches } from "@/lib/gradient/render";
 import { CanvasContextMenu, type MenuItem } from "./context-menu";
+import { Hint } from "./hint";
 import type { CanvasNode, FrameNode } from "@/lib/gradient/types";
 import { FramePreview } from "./frame-preview";
 
@@ -367,7 +369,10 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
               )}
             </div>
             {node.kind === "frame" ? (
-              <FramePreview id={node.id} design={node.design} width={node.width} height={node.height} zoom={z} />
+              <>
+                <FramePreview id={node.id} design={node.design} width={node.width} height={node.height} zoom={z} />
+                <SwatchStrip node={node} zoom={z} selected={node.id === selectedId} />
+              </>
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={node.src} alt={node.name} draggable={false} className="pointer-events-none absolute inset-0 size-full object-fill" />
@@ -418,6 +423,44 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
   );
 }
 
+/** Every color of a frame, listed under it on the canvas (never part of the exported image). Click to copy. */
+function SwatchStrip({ node, zoom, selected }: { node: FrameNode; zoom: number; selected: boolean }) {
+  const groups = designSwatches(node.design);
+  if (node.width * zoom < 120) return null;
+  const px = (n: number) => n / zoom;
+  return (
+    <div
+      className="absolute left-0 flex flex-wrap items-center"
+      style={{ top: node.height + px(selected ? 34 : 10), maxWidth: node.width, gap: px(4), rowGap: px(4) }}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      {groups.map((group, gi) => (
+        <React.Fragment key={group.label}>
+          {gi > 0 ? <span style={{ width: px(1), height: px(14), marginInline: px(3), background: "var(--tint-12)" }} /> : null}
+          {group.colors.map((hex, i) => (
+            <Hint key={`${group.label}-${i}`} label={`Copy ${hex}`} description={`${group.label} · color ${i + 1}`} side="bottom">
+            <button
+              type="button"
+              onClick={() =>
+                navigator.clipboard.writeText(hex).then(
+                  () => toast.success(`Copied ${hex}`),
+                  () => toast.error("Clipboard is blocked in this browser."),
+                )
+              }
+              className="flex items-center font-mono text-[color:color-mix(in_oklab,var(--foreground)_70%,transparent)] hover:bg-[color:var(--tint-8)] hover:text-[color:var(--foreground)]"
+              style={{ gap: px(5), padding: `${px(2)}px ${px(5)}px ${px(2)}px ${px(3)}px`, borderRadius: px(4), fontSize: px(11), lineHeight: 1.2 }}
+            >
+              <span style={{ width: px(10), height: px(10), borderRadius: px(3), background: hex, boxShadow: `inset 0 0 0 ${px(1)}px var(--tint-15)` }} />
+              {hex}
+            </button>
+            </Hint>
+          ))}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
 function NodeMenu({
   menu,
   onClose,
@@ -440,6 +483,9 @@ function NodeMenu({
       }
     };
     items = [
+      ...(node.design.mode === "horizon"
+        ? ([{ kind: "item", label: "Split into sky + ground frames", onSelect: () => s.splitFrame(node.id) }, sep] as MenuItem[])
+        : []),
       { kind: "item", label: "Randomize colors", shortcut: "R", onSelect: () => s.randomize(node.id) },
       { kind: "item", label: "Generate 4 variations", shortcut: "⇧R", onSelect: () => s.variations(node.id) },
       sep,
@@ -508,7 +554,6 @@ function MeshHandles({ node, zoom, dragging }: { node: FrameNode; zoom: number; 
             ) : null}
             <div
               data-mesh-index={i}
-              title={`Point ${i + 1} · drag to move`}
               className="pointer-events-auto absolute rounded-full"
               style={{
                 left: `${p.x}%`,

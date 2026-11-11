@@ -55,7 +55,7 @@ export function CanvasContextMenu({ x, y, items, onClose }: { x: number; y: numb
     >
       {items.map((item, i) =>
         item.kind === "separator" ? (
-          <div key={i} className="my-1 h-px bg-white/8" />
+          <div key={i} className="my-1 h-px bg-[color:var(--tint-8)]" />
         ) : (
           <button
             key={i}

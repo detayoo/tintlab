@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { downloadBlob, exportPng, slug } from "@/lib/gradient/export";
 import { designToCssSnippet, designToTokens } from "@/lib/gradient/css";
 import type { FrameNode } from "@/lib/gradient/types";
+import { designSwatches } from "@/lib/gradient/render";
 
 /** Renders a frame at any size and downloads it, with progress + result toasts. */
 export async function exportFrameAs(frame: FrameNode, width: number, height: number, label = "PNG") {
@@ -20,11 +21,16 @@ export async function exportFrameAs(frame: FrameNode, width: number, height: num
   }
 }
 
-export async function copyFrameAs(frame: FrameNode, format: "css" | "json") {
-  const text = format === "css" ? designToCssSnippet(frame.design, frame.name) : JSON.stringify(designToTokens(frame.design), null, 2);
+export async function copyFrameAs(frame: FrameNode, format: "css" | "json" | "hex") {
+  const text =
+    format === "css"
+      ? designToCssSnippet(frame.design, frame.name)
+      : format === "hex"
+        ? designSwatches(frame.design).map((g) => `${g.label}: ${g.colors.join(", ")}`).join("\n")
+        : JSON.stringify(designToTokens(frame.design), null, 2);
   try {
     await navigator.clipboard.writeText(text);
-    toast.success(format === "css" ? "CSS copied" : "Gradient JSON copied");
+    toast.success(format === "css" ? "CSS copied" : format === "hex" ? "Color codes copied" : "Gradient JSON copied");
   } catch {
     toast.error("Clipboard is blocked in this browser.");
   }

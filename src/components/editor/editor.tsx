@@ -11,6 +11,8 @@ import { LayersPanel } from "./layers-panel";
 import { Kbd, PropertiesPanel } from "./properties-panel";
 import { MiniHeader } from "./mini-header";
 import { exportFrameAs } from "./export-actions";
+import { applyTheme, useTheme } from "./use-theme";
+import { MobileNotice, useIsPhone } from "./mobile-notice";
 import { createFrameFromImage } from "./image-inspector";
 
 const MAX_IMAGE_SIDE = 2400;
@@ -39,11 +41,22 @@ function useIsClient() {
 
 export function Editor() {
   const isClient = useIsClient();
+  const isPhone = useIsPhone();
+  const [continueOnPhone, setContinueOnPhone] = React.useState(false);
   if (!isClient) return <main className="fixed inset-0" style={{ background: "var(--canvas)" }} />;
+  if (isPhone && !continueOnPhone) {
+    return (
+      <>
+        <MobileNotice onContinue={() => setContinueOnPhone(true)} />
+        <Toaster position="top-center" />
+      </>
+    );
+  }
   return <EditorApp />;
 }
 
 function EditorApp() {
+  const [theme] = useTheme();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const hydrated = useEditor((s) => s.hydrated);
   const [showHelp, setShowHelp] = React.useState(false);
@@ -169,6 +182,11 @@ function EditorApp() {
         if (vp) s.setViewport(vp);
         return;
       }
+      if (e.shiftKey && key === "d") {
+        const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+        applyTheme(next);
+        return;
+      }
       if (key === "v") s.setTool("move");
       else if (key === "h") s.setTool("hand");
       else if (key === "f" || key === "a") s.setTool("frame");
@@ -217,7 +235,7 @@ function EditorApp() {
             if (files.length) importFiles(files);
           }}
         />
-        <Toaster position="top-center" theme="dark" />
+        <Toaster position="top-center" theme={theme} />
       </main>
     </TooltipProvider>
   );
@@ -233,6 +251,7 @@ const SHORTCUTS: [string, string][] = [
   ["Place image", "⇧ ⌘ K"],
   ["Export frame PNG", "⌘ E"],
   ["Export 4K wallpaper", "⇧ ⌘ E"],
+  ["Light / dark mode", "⇧ D"],
   ["Duplicate", "⌘ D"],
   ["Delete", "⌫"],
   ["Undo / redo", "⌘ Z / ⇧ ⌘ Z"],

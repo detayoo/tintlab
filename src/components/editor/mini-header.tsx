@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CaretDownIcon, DownloadSimpleIcon, MinusIcon, PlusIcon, QuestionIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, DownloadSimpleIcon, MinusIcon, MoonIcon, PlusIcon, QuestionIcon, SunIcon } from "@phosphor-icons/react";
 
 import { cn } from "@/toolcraft/ui/lib/utils";
 import { useEditor } from "@/store/editor";
@@ -9,6 +9,8 @@ import { wallpaperExports, type FrameNode } from "@/lib/gradient/types";
 import { CanvasContextMenu, type MenuItem } from "./context-menu";
 import { copyFrameAs, exportFrameAs } from "./export-actions";
 import { MAX_ZOOM, MIN_ZOOM } from "./canvas";
+import { useTheme } from "./use-theme";
+import { Hint } from "./hint";
 
 /** The frame export targets, used by the header menu and the properties panel. */
 export function exportMenuItems(frame: FrameNode): MenuItem[] {
@@ -26,6 +28,7 @@ export function exportMenuItems(frame: FrameNode): MenuItem[] {
     { kind: "separator" },
     { kind: "item", label: "Copy as CSS", onSelect: () => copyFrameAs(frame, "css") },
     { kind: "item", label: "Copy as JSON", onSelect: () => copyFrameAs(frame, "json") },
+    { kind: "item", label: "Copy color codes", onSelect: () => copyFrameAs(frame, "hex") },
   ];
 }
 
@@ -48,9 +51,10 @@ export function MiniHeader({ onHelp }: { onHelp: () => void }) {
   const requestFit = useEditor((s) => s.requestFit);
   const [menu, setMenu] = React.useState<{ x: number; y: number } | null>(null);
   const exportRef = React.useRef<HTMLButtonElement>(null);
+  const [theme, setTheme] = useTheme();
 
   const iconBtn =
-    "grid size-7 place-items-center rounded-md text-[color:var(--muted-foreground)] hover:bg-white/8 hover:text-[color:var(--foreground)] [&_svg]:size-3.5";
+    "grid size-7 place-items-center rounded-md text-[color:var(--muted-foreground)] hover:bg-[color:var(--tint-8)] hover:text-[color:var(--foreground)] [&_svg]:size-3.5";
 
   return (
     <div
@@ -58,40 +62,65 @@ export function MiniHeader({ onHelp }: { onHelp: () => void }) {
       data-testid="mini-header"
     >
       <div className="flex items-center gap-0.5">
-        <button type="button" aria-label="Zoom out" className={iconBtn} onClick={() => zoomAroundCenter(0.8)}>
-          <MinusIcon />
-        </button>
-        <button
-          type="button"
-          title="Zoom to fit (⇧1)"
-          onClick={requestFit}
-          className="h-7 min-w-11 rounded-md px-1 font-mono text-2xs tabular-nums hover:bg-white/8"
-        >
-          {Math.round(zoom * 100)}%
-        </button>
-        <button type="button" aria-label="Zoom in" className={iconBtn} onClick={() => zoomAroundCenter(1.25)}>
-          <PlusIcon />
-        </button>
-        <div className="mx-1 h-4 w-px bg-white/10" />
-        <button type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" className={iconBtn} onClick={onHelp}>
-          <QuestionIcon />
-        </button>
+        <Hint label="Zoom out" keys={["⌘", "−"]} side="bottom">
+          <button type="button" aria-label="Zoom out" className={iconBtn} onClick={() => zoomAroundCenter(0.8)}>
+            <MinusIcon />
+          </button>
+        </Hint>
+        <Hint label="Zoom to fit" description="Pinch or ⌘-scroll to zoom freely." keys={["⇧", "1"]} side="bottom">
+          <button
+            type="button"
+            aria-label="Zoom to fit"
+            onClick={requestFit}
+            className="h-7 min-w-11 rounded-md px-1 font-mono text-2xs tabular-nums hover:bg-[color:var(--tint-8)]"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+        </Hint>
+        <Hint label="Zoom in" keys={["⌘", "+"]} side="bottom">
+          <button type="button" aria-label="Zoom in" className={iconBtn} onClick={() => zoomAroundCenter(1.25)}>
+            <PlusIcon />
+          </button>
+        </Hint>
+        <div className="mx-1 h-4 w-px bg-[color:var(--tint-10)]" />
+        <Hint label="Keyboard shortcuts" keys={["?"]} side="bottom">
+          <button type="button" aria-label="Keyboard shortcuts" className={iconBtn} onClick={onHelp}>
+            <QuestionIcon />
+          </button>
+        </Hint>
+        <Hint label={theme === "dark" ? "Light mode" : "Dark mode"} keys={["⇧", "D"]} side="bottom">
+          <button
+            type="button"
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className={iconBtn}
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            data-testid="theme-toggle"
+          >
+            {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+          </button>
+        </Hint>
       </div>
 
+      <Hint
+        label="Export"
+        description={frame ? "PNG at frame size, 2×, or wallpaper sizes up to 6K. ⇧⌘E exports 4K." : "Select a frame to export it."}
+        keys={["⌘", "E"]}
+        side="bottom"
+      >
       <button
         ref={exportRef}
         type="button"
-        disabled={!frame}
+        aria-disabled={!frame || undefined}
         aria-haspopup="menu"
         aria-expanded={menu !== null}
-        title={frame ? "Export (⌘E frame · ⇧⌘E 4K)" : "Select a frame to export"}
         onClick={() => {
+          if (!frame) return;
           const rect = exportRef.current?.getBoundingClientRect();
           if (rect) setMenu(menu ? null : { x: rect.right - 260, y: rect.bottom + 6 });
         }}
         className={cn(
-          "flex h-7 items-center gap-1.5 rounded-md bg-[color:var(--accent)] pr-1.5 pl-2.5 text-xs-plus font-medium text-white",
-          "transition-[filter,transform] duration-100 hover:brightness-110 active:scale-[0.97] disabled:opacity-40 disabled:hover:brightness-100",
+          "flex h-7 items-center gap-1 rounded-md bg-[color:var(--accent)] pr-1.5 pl-2 text-[12px] leading-none font-medium text-white",
+          "transition-[filter,transform] duration-100 hover:brightness-110 active:scale-[0.97] aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:brightness-100 aria-disabled:active:scale-100",
           "[&_svg]:size-3.5",
         )}
       >
@@ -99,6 +128,7 @@ export function MiniHeader({ onHelp }: { onHelp: () => void }) {
         Export
         <CaretDownIcon className="opacity-80" />
       </button>
+      </Hint>
 
       {menu && frame ? <CanvasContextMenu x={menu.x} y={menu.y} items={exportMenuItems(frame)} onClose={() => setMenu(null)} /> : null}
     </div>

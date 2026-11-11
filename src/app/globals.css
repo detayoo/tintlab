@@ -55,7 +55,41 @@
   --button-radius-lg: 0.5rem;
   --canvas: #1e1e1e;
   --selection: #0c8ce9;
+  --checker-a: #2a2a2a;
+  --checker-b: #333333;
   color-scheme: dark;
+}
+
+/* Light theme — same token names, so Toolcraft components and app chrome follow automatically. */
+:root[data-theme="light"] {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.21 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0 0);
+  --link: #0b6bcb;
+  --secondary: oklch(0.95 0.02 263);
+  --secondary-foreground: oklch(0.25 0 0);
+  --muted: #efefef;
+  --muted-foreground: oklch(0.48 0 0);
+  --border: oklch(0.82 0.006 280);
+  --input: oklch(0.86 0.006 280);
+  --ring: oklch(0.6 0 0);
+  --canvas: #f2f2f2;
+  --checker-a: #ffffff;
+  --checker-b: #e6e6e6;
+  color-scheme: light;
+}
+
+/* Neutral tints derived from the foreground, so hovers / hairlines work in both themes. */
+:root {
+  --tint-5: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --tint-8: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --tint-10: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --tint-12: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --tint-15: color-mix(in oklab, var(--foreground) 15%, transparent);
+  --tint-25: color-mix(in oklab, var(--foreground) 25%, transparent);
 }
 
 @layer base {
@@ -96,12 +130,12 @@ button {
 }
 
 .checkerboard {
-  background-color: #2a2a2a;
+  background-color: var(--checker-a);
   background-image:
-    linear-gradient(45deg, #333 25%, transparent 25%),
-    linear-gradient(-45deg, #333 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #333 75%),
-    linear-gradient(-45deg, transparent 75%, #333 75%);
+    linear-gradient(45deg, var(--checker-b) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--checker-b) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--checker-b) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--checker-b) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }

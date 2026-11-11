@@ -13,54 +13,52 @@ import {
   ArrowUUpRightIcon,
 } from "@phosphor-icons/react";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/toolcraft/ui";
 import { cn } from "@/toolcraft/ui/lib/utils";
 import { useEditor, type Tool } from "@/store/editor";
+import { Hint } from "./hint";
 
 function ToolButton({
   label,
-  shortcut,
+  description,
+  keys,
   active,
   disabled,
+  disabledHint,
   onClick,
   children,
 }: {
   label: string;
-  shortcut?: string;
+  description?: string;
+  keys?: string[];
   active?: boolean;
   disabled?: boolean;
+  /** Shown instead of the description while the tool is unavailable. */
+  disabledHint?: string;
   onClick: () => void;
   children: React.ReactNode;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            aria-label={label}
-            aria-pressed={active}
-            disabled={disabled}
-            onClick={onClick}
-            className={cn(
-              "grid size-8 place-items-center rounded-md text-[color:var(--foreground)] transition-colors duration-100 [&_svg]:size-[18px]",
-              "hover:bg-[color:color-mix(in_oklab,var(--foreground)_8%,transparent)] disabled:opacity-35 disabled:hover:bg-transparent",
-              active && "bg-[color:var(--accent)] text-white hover:bg-[color:var(--accent)]",
-            )}
-          />
-        }
+    <Hint label={label} description={disabled && disabledHint ? disabledHint : description} keys={keys}>
+      {/* aria-disabled (not disabled) so the tooltip still explains why it's unavailable. */}
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={active}
+        aria-disabled={disabled || undefined}
+        onClick={() => !disabled && onClick()}
+        className={cn(
+          "grid size-8 place-items-center rounded-md text-[color:var(--foreground)] transition-colors duration-100 [&_svg]:size-[18px]",
+          "hover:bg-[color:var(--tint-8)] aria-disabled:cursor-default aria-disabled:opacity-35 aria-disabled:hover:bg-transparent",
+          active && "bg-[color:var(--accent)] text-white hover:bg-[color:var(--accent)]",
+        )}
       >
         {children}
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={10}>
-        <span>{label}</span>
-        {shortcut ? <span className="ml-2 opacity-50">{shortcut}</span> : null}
-      </TooltipContent>
-    </Tooltip>
+      </button>
+    </Hint>
   );
 }
 
-const Divider = () => <div className="mx-1 h-5 w-px bg-[color:color-mix(in_oklab,var(--foreground)_12%,transparent)]" />;
+const Divider = () => <div className="mx-1 h-5 w-px bg-[color:var(--tint-12)]" />;
 
 export function Toolbar({ onImportImage }: { onImportImage: () => void }) {
   const tool = useEditor((s) => s.tool);
@@ -71,10 +69,10 @@ export function Toolbar({ onImportImage }: { onImportImage: () => void }) {
   const { setTool, randomize, variations, duplicate, undo, redo } = useEditor.getState();
   const frameSelected = selectedKind === "frame" && selectedId;
 
-  const tools: { id: Tool; label: string; shortcut: string; icon: React.ReactNode }[] = [
-    { id: "move", label: "Move", shortcut: "V", icon: <CursorIcon weight="fill" /> },
-    { id: "hand", label: "Hand tool", shortcut: "H", icon: <HandIcon /> },
-    { id: "frame", label: "Frame", shortcut: "F", icon: <HashIcon /> },
+  const tools: { id: Tool; label: string; description: string; keys: string[]; icon: React.ReactNode }[] = [
+    { id: "move", label: "Move", description: "Select, drag and resize frames. Alt-drag to duplicate.", keys: ["V"], icon: <CursorIcon weight="fill" /> },
+    { id: "hand", label: "Hand", description: "Pan the canvas. Hold Space for a quick pan.", keys: ["H"], icon: <HandIcon /> },
+    { id: "frame", label: "Frame", description: "Drag to draw a frame, or click for a default one.", keys: ["F"], icon: <HashIcon /> },
   ];
 
   return (
@@ -85,28 +83,28 @@ export function Toolbar({ onImportImage }: { onImportImage: () => void }) {
       aria-label="Tools"
     >
       {tools.map((t) => (
-        <ToolButton key={t.id} label={t.label} shortcut={t.shortcut} active={tool === t.id} onClick={() => setTool(t.id)}>
+        <ToolButton key={t.id} label={t.label} description={t.description} keys={t.keys} active={tool === t.id} onClick={() => setTool(t.id)}>
           {t.icon}
         </ToolButton>
       ))}
-      <ToolButton label="Place image to extract gradient" shortcut="⇧⌘K" onClick={onImportImage}>
+      <ToolButton label="Image to gradient" description="Place an image and get its gradient. You can also paste (⌘V) or drop one." keys={["⇧", "⌘", "K"]} onClick={onImportImage}>
         <ImageSquareIcon />
       </ToolButton>
       <Divider />
-      <ToolButton label="Randomize colors" shortcut="R" disabled={!frameSelected} onClick={() => selectedId && randomize(selectedId)}>
+      <ToolButton label="Randomize colors" description="New colors for every stop." keys={["R"]} disabled={!frameSelected} disabledHint="Select a frame first." onClick={() => selectedId && randomize(selectedId)}>
         <ShuffleIcon />
       </ToolButton>
-      <ToolButton label="Generate 4 variations" shortcut="⇧R" disabled={!frameSelected} onClick={() => selectedId && variations(selectedId)}>
+      <ToolButton label="4 variations" description="Adds four close variations below the frame." keys={["⇧", "R"]} disabled={!frameSelected} disabledHint="Select a frame first." onClick={() => selectedId && variations(selectedId)}>
         <SparkleIcon />
       </ToolButton>
-      <ToolButton label="Duplicate" shortcut="⌘D" disabled={!selectedId} onClick={() => selectedId && duplicate(selectedId)}>
+      <ToolButton label="Duplicate" keys={["⌘", "D"]} disabled={!selectedId} disabledHint="Select a frame or image first." onClick={() => selectedId && duplicate(selectedId)}>
         <CopyIcon />
       </ToolButton>
       <Divider />
-      <ToolButton label="Undo" shortcut="⌘Z" disabled={!canUndo} onClick={undo}>
+      <ToolButton label="Undo" keys={["⌘", "Z"]} disabled={!canUndo} disabledHint="Nothing to undo yet." onClick={undo}>
         <ArrowUUpLeftIcon />
       </ToolButton>
-      <ToolButton label="Redo" shortcut="⇧⌘Z" disabled={!canRedo} onClick={redo}>
+      <ToolButton label="Redo" keys={["⇧", "⌘", "Z"]} disabled={!canRedo} disabledHint="Nothing to redo." onClick={redo}>
         <ArrowUUpRightIcon />
       </ToolButton>
     </div>

@@ -9,6 +9,7 @@ import {
   type CanvasNode,
   type FrameNode,
   type GradientDesign,
+  type GradientStop,
   type ImageNode,
 } from "@/lib/gradient/types";
 
@@ -45,6 +46,8 @@ type EditorState = {
   removeNode: (id: string) => void;
   duplicate: (id: string) => string | null;
   randomize: (id: string) => void;
+  /** Turns a horizon frame into two standalone frames (sky, ground). */
+  splitFrame: (id: string) => void;
   variations: (id: string, count?: number) => void;
   bringToFront: (id: string) => void;
   undo: () => void;
@@ -57,13 +60,16 @@ function migrateLabels(labels: Partial<GradientDesign["labels"]> | undefined): G
   const merged = { ...defaultDesign.labels, ...labels };
   // Saved frames from before the One/Two option used a left/right pair; one label is the new default.
   if (labels && labels.count === undefined) merged.count = 1;
-  if (!labels?.source) {
-    const wasOldDefault = labels?.city === "Lagos" && labels?.time === "6.00pm";
-    merged.source = wasOldDefault ? "colors" : "custom";
-    if (wasOldDefault) {
+  const oldSource = labels?.source as string | undefined;
+  const wasOldDefault = labels?.city === "Lagos" && labels?.time === "6.00pm";
+  // Auto labels (old Lagos defaults, hex codes) are no longer baked into images: turn them off.
+  if (!oldSource || oldSource === "colors") {
+    if (wasOldDefault || oldSource === "colors") {
+      merged.show = false;
       merged.city = "";
       merged.time = "";
     }
+    merged.source = "custom";
   }
   return merged;
 }
@@ -76,34 +82,81 @@ let lastCoalesceAt = 0;
 const STORAGE_KEY = "gradient-maker:doc:v1";
 const VIEWPORT_KEY = "gradient-maker:viewport:v1";
 
-const initialDoc = (): Doc => ({
-  nodes: [
-    { kind: "frame", id: "frame-a", name: "Horizon gradient", x: 0, y: 0, width: 1559, height: 2206, design: structuredClone(defaultDesign) },
-    {
-      kind: "frame",
-      id: "frame-b",
-      name: "Horizon gradient",
-      x: 1559 + 80,
-      y: 0,
-      width: 1559,
-      height: 2206,
-      design: {
-        ...structuredClone(defaultDesign),
-        sky: [
-          { color: "#52AABB", position: "0%" },
-          { color: "#52AABB", position: "62%" },
-          { color: "#A3C24A", position: "100%" },
-        ],
-        ground: [
-          { color: "#5BBDD3", position: "0%" },
-          { color: "#5E9AD1", position: "48%" },
-          { color: "#9D5A72", position: "82%" },
-          { color: "#9D5A72", position: "100%" },
-        ],
-      },
-    },
-  ],
-});
+/** Wallpaper-shaped default: MacBook Pro 16″. */
+export const DEFAULT_FRAME = { width: 3456, height: 2234 };
+const GAP = 160;
+/** Rows need room for the frame title above and the color codes below. */
+const ROW_GAP = 480;
+
+/** A standalone, single gradient (top → bottom) — the app's default kind of frame. */
+export function standaloneDesign(stops: GradientStop[]): GradientDesign {
+  return { ...structuredClone(defaultDesign), mode: "free", gradientType: "linear", angle: 180, stops: structuredClone(stops) };
+}
+
+/** Splits a horizon design into its two gradients, each standing alone. */
+export function splitHorizon(design: GradientDesign): [GradientDesign, GradientDesign] {
+  const keep = { hueOffset: design.hueOffset, saturation: design.saturation, grain: design.grain, colorSpace: design.colorSpace };
+  return [
+    { ...standaloneDesign(design.sky), ...keep },
+    { ...standaloneDesign(design.ground), ...keep },
+  ];
+}
+
+const DEFAULT_GRADIENTS: { id: string; name: string; stops: GradientStop[] }[] = [
+  { id: "dusk-sky", name: "Dusk sky", stops: defaultDesign.sky },
+  { id: "meadow", name: "Meadow", stops: defaultDesign.ground },
+  {
+    id: "lagoon-sky",
+    name: "Lagoon sky",
+    stops: [
+      { color: "#52AABB", position: "0%" },
+      { color: "#52AABB", position: "62%" },
+      { color: "#A3C24A", position: "100%" },
+    ],
+  },
+  {
+    id: "lagoon-water",
+    name: "Lagoon water",
+    stops: [
+      { color: "#5BBDD3", position: "0%" },
+      { color: "#5E9AD1", position: "48%" },
+      { color: "#9D5A72", position: "82%" },
+      { color: "#9D5A72", position: "100%" },
+    ],
+  },
+];
+
+/** Four standalone wallpaper-sized gradients in a 2 × 2 grid. */
+function defaultFrames(): FrameNode[] {
+  return DEFAULT_GRADIENTS.map((g, i) => ({
+    kind: "frame",
+    id: g.id,
+    name: g.name,
+    x: (i % 2) * (DEFAULT_FRAME.width + GAP),
+    y: Math.floor(i / 2) * (DEFAULT_FRAME.height + ROW_GAP),
+    ...DEFAULT_FRAME,
+    design: standaloneDesign(g.stops),
+  }));
+}
+
+const initialDoc = (): Doc => ({ nodes: defaultFrames() });
+
+/**
+ * Earlier versions opened with two tall (1559 × 2206) frames that stacked a sky and a ground
+ * gradient. Replace those untouched starter frames with the standalone wallpaper defaults.
+ */
+function migrateStarterFrames(nodes: CanvasNode[]): CanvasNode[] {
+  const isOldStarter = (n: CanvasNode) =>
+    (n.id === "frame-a" || n.id === "frame-b") && n.kind === "frame" && n.width === 1559 && n.height === 2206;
+  if (!nodes.some(isOldStarter)) return nodes;
+  const rest = nodes.filter((n) => !isOldStarter(n));
+  const fresh = defaultFrames();
+  if (rest.length === 0) return fresh;
+  // Put the new starters to the left of everything else, keeping the user's own frames where they are.
+  const minX = Math.min(...rest.map((n) => n.x));
+  const shift = minX - 2 * (DEFAULT_FRAME.width + GAP) - GAP;
+  return [...fresh.map((f) => ({ ...f, x: f.x + shift })), ...rest];
+}
 
 /** Finds an empty spot to the right of everything on the canvas. */
 export function nextFreeX(nodes: CanvasNode[]): number {
@@ -115,7 +168,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   doc: initialDoc(),
   past: [],
   future: [],
-  selectedId: "frame-a",
+  selectedId: "dusk-sky",
   tool: "move",
   viewport: { x: 0, y: 0, zoom: 0.25 },
   hydrated: false,
@@ -174,12 +227,11 @@ export const useEditor = create<EditorState>((set, get) => ({
     const node: FrameNode = {
       kind: "frame",
       id,
-      name: frame?.design?.mode === "free" ? "Gradient" : frame?.design?.mode === "repeating" ? "Repeating gradient" : "Horizon gradient",
+      name: frame?.design?.mode === "horizon" ? "Horizon gradient" : frame?.design?.mode === "repeating" ? "Repeating gradient" : frame?.design?.mode === "mesh" ? "Mesh gradient" : "Gradient",
       x: nextFreeX(nodes),
       y: 0,
-      width: 1559,
-      height: 2206,
-      design: structuredClone(defaultDesign),
+      ...DEFAULT_FRAME,
+      design: standaloneDesign(defaultDesign.ground),
       ...frame,
     };
     get().change((doc) => ({ nodes: [...doc.nodes, node] }));
@@ -213,6 +265,28 @@ export const useEditor = create<EditorState>((set, get) => ({
     }));
     set({ selectedId: copy.id });
     return copy.id;
+  },
+
+  splitFrame: (id) => {
+    const node = get().doc.nodes.find((n) => n.id === id);
+    if (!node || node.kind !== "frame" || node.design.mode !== "horizon") return;
+    const [sky, ground] = splitHorizon(node.design);
+    const width = node.width >= node.height ? node.width : DEFAULT_FRAME.width;
+    const height = node.width >= node.height ? node.height : DEFAULT_FRAME.height;
+    const base = node.name.replace(/horizon gradient/i, "").trim();
+    const a: FrameNode = { ...node, id: uid(), name: base ? `${base} · sky` : "Sky", width, height, design: sky };
+    const b: FrameNode = { ...node, id: uid(), name: base ? `${base} · ground` : "Ground", x: node.x + width + GAP, width, height, design: ground };
+    const grow = width * 2 + GAP - node.width;
+    get().change((doc) => ({
+      nodes: doc.nodes.flatMap((n) => {
+        if (n.id === id) return [a, b];
+        // Push frames on the same row out of the way.
+        if (n.x >= node.x + node.width && n.y < node.y + node.height && n.y + n.height > node.y) return [{ ...n, x: n.x + grow }];
+        return [n];
+      }),
+    }));
+    set({ selectedId: a.id });
+    get().requestFit();
   },
 
   randomize: (id) => {
@@ -282,7 +356,16 @@ export const useEditor = create<EditorState>((set, get) => ({
               }
             : n,
         );
-        set({ doc: { nodes }, selectedId: nodes.find((n) => n.kind === "frame")?.id ?? null });
+        const migrated = migrateStarterFrames(nodes);
+        set({ doc: { nodes: migrated }, selectedId: migrated.find((n) => n.kind === "frame")?.id ?? null });
+        if (migrated !== nodes) {
+          // Layout changed: forget the old camera and frame everything.
+          try {
+            localStorage.removeItem(VIEWPORT_KEY);
+          } catch {
+            // ignore
+          }
+        }
       }
     } catch {
       // Storage unavailable (private mode) — start fresh.

@@ -32,8 +32,8 @@ export type GlassSettings = {
 };
 export type ColorSpace = "srgb" | "oklab";
 
-/** What the two labels display. */
-export type LabelSource = "colors" | "time" | "custom";
+/** What the in-image labels display. Hex codes are never drawn into images; they live on the canvas. */
+export type LabelSource = "time" | "custom";
 
 export type LabelSettings = {
   show: boolean;
@@ -119,8 +119,8 @@ export type ImageNode = {
 export type CanvasNode = FrameNode | ImageNode;
 
 export const defaultLabels: LabelSettings = {
-  show: true,
-  source: "colors",
+  show: false,
+  source: "custom",
   count: 1,
   city: "",
   time: "",

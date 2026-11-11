@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import Script from "next/script";
 import "./globals.css";
 
 /** Intern — the app's typeface (variable: opsz + wght). */
@@ -17,13 +18,24 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1e1e1e",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#1e1e1e" },
+    { media: "(prefers-color-scheme: light)", color: "#f2f2f2" },
+  ],
 };
+
+/** Applies the saved (or system) theme before first paint to avoid a flash. */
+const themeScript = `(function(){try{var t=localStorage.getItem("gradient-maker:theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}var d=document.documentElement;d.dataset.theme=t;d.classList.toggle("dark",t==="dark")}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`dark h-full ${intern.variable}`}>
-      <body className="h-full">{children}</body>
+    <html lang="en" data-theme="dark" className={`dark h-full ${intern.variable}`} suppressHydrationWarning>
+      <body className="h-full">
+        <Script id="theme" strategy="beforeInteractive">
+          {themeScript}
+        </Script>
+        {children}
+      </body>
     </html>
   );
 }

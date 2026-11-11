@@ -6,6 +6,7 @@ import { HashIcon, ImageIcon, TrashIcon } from "@phosphor-icons/react";
 import { PanelSurface } from "@/toolcraft/ui";
 import { cn } from "@/toolcraft/ui/lib/utils";
 import { useEditor } from "@/store/editor";
+import { Hint } from "./hint";
 import { resolveStops } from "@/lib/gradient/render";
 import type { CanvasNode } from "@/lib/gradient/types";
 
@@ -20,7 +21,7 @@ function Swatch({ node }: { node: CanvasNode }) {
   const stops = d.mode === "horizon" ? [...resolveStops(d.sky, d), ...resolveStops(d.ground, d)] : resolveStops(d.stops, d);
   return (
     <span
-      className="size-4 shrink-0 rounded-[3px] ring-1 ring-white/10"
+      className="size-4 shrink-0 rounded-[3px] ring-1 ring-[color:var(--tint-10)]"
       style={{ background: `linear-gradient(180deg, ${stops.map((s) => s.color).join(", ")})` }}
     />
   );
@@ -47,13 +48,15 @@ export function LayersPanel() {
       </div>
       <div className="flex h-9 shrink-0 items-center justify-between px-3">
         <p className="m-0 text-2xs font-medium tracking-wide text-[color:var(--muted-foreground)] uppercase">Layers</p>
+        <Hint label="Fit everything in view" keys={["⇧", "1"]} side="bottom">
         <button
           type="button"
           onClick={requestFit}
-          className="rounded px-1.5 py-0.5 text-2xs text-[color:var(--muted-foreground)] hover:bg-white/5 hover:text-[color:var(--foreground)]"
+          className="rounded px-1.5 py-0.5 text-2xs text-[color:var(--muted-foreground)] hover:bg-[color:var(--tint-5)] hover:text-[color:var(--foreground)]"
         >
           Fit all
         </button>
+        </Hint>
       </div>
       <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto px-1.5 pb-3" aria-label="Layers">
         {[...nodes].reverse().map((node) => {
@@ -68,7 +71,7 @@ export function LayersPanel() {
                 onKeyDown={(e) => e.key === "Enter" && select(node.id)}
                 className={cn(
                   "group flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-xs-plus outline-none",
-                  active ? "bg-[color:color-mix(in_oklab,var(--accent)_28%,transparent)]" : "hover:bg-white/5",
+                  active ? "bg-[color:color-mix(in_oklab,var(--accent)_28%,transparent)]" : "hover:bg-[color:var(--tint-5)]",
                 )}
               >
                 <span className="text-[color:var(--muted-foreground)] [&_svg]:size-3.5">
@@ -101,7 +104,7 @@ export function LayersPanel() {
                     e.stopPropagation();
                     removeNode(node.id);
                   }}
-                  className="hidden size-6 place-items-center rounded text-[color:var(--muted-foreground)] group-hover:grid hover:bg-white/10 hover:text-[color:var(--foreground)] [&_svg]:size-3.5"
+                  className="hidden size-6 place-items-center rounded text-[color:var(--muted-foreground)] group-hover:grid hover:bg-[color:var(--tint-10)] hover:text-[color:var(--foreground)] [&_svg]:size-3.5"
                 >
                   <TrashIcon />
                 </button>

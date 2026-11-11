@@ -217,24 +217,31 @@ export function labelText(design: GradientDesign): string[] {
   const pair = labelPair(design);
   if (design.labels.count === 2) return pair;
   if (design.labels.source === "custom") return [pair[0]];
-  return [pair.filter(Boolean).join(design.labels.source === "colors" ? " → " : " · ")];
+  return [pair.filter(Boolean).join(" · ")];
 }
 
 function labelPair(design: GradientDesign): [string, string] {
   const { labels } = design;
   if (labels.source === "custom") return [labels.city, labels.time];
-  if (labels.source === "time") return [localCity(), localTime()];
-  // "colors": the gradient's start and end colors, so labels follow every iteration.
-  if (design.mode === "mesh") {
-    const first = design.mesh[0]?.color ?? design.meshBase;
-    return [shiftHue(first, design.hueOffset, design.saturation / 100), shiftHue(design.meshBase, design.hueOffset, design.saturation / 100)];
-  }
+  return [localCity(), localTime()];
+}
+
+/** Every color in a design, in order — shown beside frames on the canvas and copyable, never baked into exports. */
+export function designSwatches(design: GradientDesign): { label: string; colors: string[] }[] {
+  const adjust = (hex: string) => shiftHue(hex, design.hueOffset, design.saturation / 100);
   if (design.mode === "horizon") {
-    const sky = resolveStops(design.sky, design), ground = resolveStops(design.ground, design);
-    return [sky[0].color, ground[ground.length - 1].color];
+    return [
+      { label: "Sky", colors: resolveStops(design.sky, design).map((s) => s.color) },
+      { label: "Ground", colors: resolveStops(design.ground, design).map((s) => s.color) },
+    ];
   }
-  const stops = resolveStops(design.stops, design);
-  return [stops[0].color, stops[stops.length - 1].color];
+  if (design.mode === "mesh") {
+    return [
+      { label: "Points", colors: design.mesh.map((p) => adjust(p.color)) },
+      { label: "Base", colors: [adjust(design.meshBase)] },
+    ];
+  }
+  return [{ label: "Stops", colors: resolveStops(design.stops, design).map((s) => s.color) }];
 }
 
 export function labelGeometry(design: GradientDesign, width: number, height: number) {
