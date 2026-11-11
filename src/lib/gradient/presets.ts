@@ -4,7 +4,7 @@ const s = (...pairs: [string, number][]): GradientStop[] => pairs.map(([color, p
 
 export type Preset = { id: string; name: string; design: GradientDesign; /** Optional frame size the preset is designed for. */ size?: [number, number] };
 
-const horizon = (sky: GradientStop[], ground: GradientStop[], horizonAt = 46): GradientDesign => ({
+export const horizonPreset = (sky: GradientStop[], ground: GradientStop[], horizonAt = 46): GradientDesign => ({
   ...defaultDesign,
   mode: "horizon",
   sky,
@@ -86,31 +86,32 @@ export const presets: Preset[] = [
       { grain: 22, colorSpace: "oklab" },
     ),
   },
-  {
-    id: "lagos-dusk",
-    name: "Lagos dusk",
-    design: horizon(s(["#7856AF", 0], ["#7957AF", 30], ["#D97F6E", 100]), s(["#7CCBC2", 0], ["#E9B98A", 52], ["#7BBF4D", 78], ["#52B536", 100])),
-  },
-  {
-    id: "lagoon",
-    name: "Lagoon",
-    design: horizon(s(["#52AABB", 0], ["#52AABB", 62], ["#A3C24A", 100]), s(["#5BBDD3", 0], ["#5E9AD1", 48], ["#9D5A72", 82], ["#9D5A72", 100])),
-  },
-  {
-    id: "harmattan",
-    name: "Harmattan",
-    design: horizon(s(["#E8D3B0", 0], ["#E9A86A", 100]), s(["#C46A3C", 0], ["#7A3B22", 100]), 58),
-  },
-  {
-    id: "polar",
-    name: "Polar night",
-    design: horizon(s(["#0B1027", 0], ["#283C7A", 70], ["#8FB7E8", 100]), s(["#DCE8F5", 0], ["#93A9C7", 100]), 62),
-  },
-  {
-    id: "neon-bands",
-    name: "Neon bands",
-    design: free(s(["#FF3D7F", 0], ["#FFB86B", 50], ["#3DD6FF", 100]), { mode: "repeating", repeats: 5, mirror: true, angle: 160 }),
-  },
+  // Horizon and Repeating modes are hidden for now; their presets are kept here for later.
+  // {
+  //   id: "lagos-dusk",
+  //   name: "Lagos dusk",
+  //   design: horizon(s(["#7856AF", 0], ["#7957AF", 30], ["#D97F6E", 100]), s(["#7CCBC2", 0], ["#E9B98A", 52], ["#7BBF4D", 78], ["#52B536", 100])),
+  // },
+  // {
+  //   id: "lagoon",
+  //   name: "Lagoon",
+  //   design: horizon(s(["#52AABB", 0], ["#52AABB", 62], ["#A3C24A", 100]), s(["#5BBDD3", 0], ["#5E9AD1", 48], ["#9D5A72", 82], ["#9D5A72", 100])),
+  // },
+  // {
+  //   id: "harmattan",
+  //   name: "Harmattan",
+  //   design: horizon(s(["#E8D3B0", 0], ["#E9A86A", 100]), s(["#C46A3C", 0], ["#7A3B22", 100]), 58),
+  // },
+  // {
+  //   id: "polar",
+  //   name: "Polar night",
+  //   design: horizon(s(["#0B1027", 0], ["#283C7A", 70], ["#8FB7E8", 100]), s(["#DCE8F5", 0], ["#93A9C7", 100]), 62),
+  // },
+  // {
+  //   id: "neon-bands",
+  //   name: "Neon bands",
+  //   design: free(s(["#FF3D7F", 0], ["#FFB86B", 50], ["#3DD6FF", 100]), { mode: "repeating", repeats: 5, mirror: true, angle: 160 }),
+  // },
   {
     id: "aperture",
     name: "Aperture",

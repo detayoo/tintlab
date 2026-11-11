@@ -163,7 +163,7 @@ export const defaultMesh: MeshPoint[] = [
 ];
 
 export const defaultDesign: GradientDesign = {
-  mode: "horizon",
+  mode: "free",
   stops: [
     { color: "#B0805A", position: "0%" },
     { color: "#B85FD0", position: "35%" },

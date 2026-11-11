@@ -3,6 +3,8 @@
 import * as React from "react";
 import { toast } from "sonner";
 
+import { site } from "@/lib/site";
+
 const PHONE_QUERY = "(max-width: 767px)";
 
 function subscribe(onChange: () => void) {
@@ -41,6 +43,12 @@ export function MobileNotice({ onContinue }: { onContinue: () => void }) {
         </p>
         <p className="m-0 text-[15px] leading-relaxed text-[color:var(--muted-foreground)]">
           Thanks for stopping by. Please open this page on a computer for the full experience.
+        </p>
+        <p className="m-0 text-[13px] text-[color:var(--muted-foreground)]">
+          Made by{" "}
+          <a href={site.author.url} rel="author noopener" target="_blank" className="text-[color:var(--foreground)] underline underline-offset-2">
+            {site.author.name}
+          </a>
         </p>
       </div>
       <div className="flex w-full max-w-xs flex-col gap-2">

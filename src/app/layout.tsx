@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import Script from "next/script";
+import { site, structuredData } from "@/lib/site";
 import "./globals.css";
 
 /** App typefaces (variable). Kept generic on purpose: "sans" for UI, "mono" for numbers and codes. */
@@ -19,9 +20,32 @@ const uiMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Tint Lab",
-  description:
-    "Tint Lab — a Figma-like lab for iterating on gradients, pulling gradients out of images, and exporting crisp wallpapers up to 6K.",
+  metadataBase: new URL(site.url),
+  title: { default: site.title, template: `%s · ${site.name}` },
+  description: site.description,
+  applicationName: site.name,
+  keywords: [...site.keywords],
+  authors: [{ name: site.author.name, url: site.author.url }],
+  creator: site.author.name,
+  publisher: site.author.name,
+  category: "design",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: site.name,
+    title: site.title,
+    description: site.description,
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: site.title,
+    description: site.description,
+    creator: site.author.name,
+  },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
+  other: { "author-portfolio": site.author.url },
 };
 
 export const viewport: Viewport = {
@@ -41,6 +65,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Script id="theme" strategy="beforeInteractive">
           {themeScript}
         </Script>
+        <script
+          type="application/ld+json"
+          // Structured data so search engines credit the app to its author.
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
+        />
         {children}
       </body>
     </html>

@@ -24,11 +24,25 @@ export async function runExtraction(image: ImageNode, maxStops: number): Promise
 }
 
 export function designFromExtraction(result: ExtractionResult): GradientDesign {
-  return {
+  const design: GradientDesign = {
     ...structuredClone(defaultDesign),
     ...result.design,
     labels: { ...defaultDesign.labels, show: false },
   };
+  // Horizon mode is hidden: express a detected horizon as one standalone gradient with a hard stop.
+  if (design.mode === "horizon") return horizonAsLinear(design);
+  return design;
+}
+
+function horizonAsLinear(design: GradientDesign): GradientDesign {
+  const hy = design.horizon / 100;
+  const at = (t: number) => `${Math.round(t * 1000) / 10}%`;
+  const pos = (p: string) => Number.parseFloat(p) / 100 || 0;
+  const stops = [
+    ...design.sky.map((s) => ({ ...s, position: at(pos(s.position) * hy) })),
+    ...design.ground.map((s) => ({ ...s, position: at(hy + pos(s.position) * (1 - hy)) })),
+  ];
+  return { ...design, mode: "free", gradientType: "linear", angle: 180, stops };
 }
 
 /** Creates (or refreshes) the gradient frame linked to an image. */

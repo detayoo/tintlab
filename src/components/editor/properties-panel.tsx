@@ -79,9 +79,10 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
           name="Mode"
           value={d.mode}
           options={[
-            { label: "Horizon", value: "horizon" },
-            { label: "Repeating", value: "repeating" },
-            { label: "Free", value: "free" },
+            // Hidden for now — re-enable to bring these modes back:
+            // { label: "Horizon", value: "horizon" },
+            // { label: "Repeating", value: "repeating" },
+            { label: "Gradient", value: "free" },
             { label: "Mesh", value: "mesh" },
           ]}
           onValueChange={(mode) => updateDesign(frame.id, { mode: mode as GradientDesign["mode"] })}

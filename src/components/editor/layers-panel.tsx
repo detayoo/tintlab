@@ -6,6 +6,7 @@ import { HashIcon, ImageIcon, TrashIcon } from "@phosphor-icons/react";
 import { PanelSurface } from "@/toolcraft/ui";
 import { cn } from "@/toolcraft/ui/lib/utils";
 import { useEditor } from "@/store/editor";
+import { site } from "@/lib/site";
 import { Hint } from "./hint";
 import { resolveStops } from "@/lib/gradient/render";
 import type { CanvasNode } from "@/lib/gradient/types";
@@ -118,8 +119,16 @@ export function LayersPanel() {
           </li>
         ) : null}
       </ul>
-      <div className="shrink-0 border-t px-3 py-2.5 text-2xs leading-relaxed text-[color:var(--muted-foreground)]">
-        Paste (⌘V) or drop any image to pull its gradient.
+      <div className="flex shrink-0 flex-col gap-1.5 border-t px-3 py-2.5 text-2xs leading-relaxed text-[color:var(--muted-foreground)]">
+        <p className="m-0">Paste (⌘V) or drop any image to pull its gradient.</p>
+        <a
+          href={site.author.url}
+          target="_blank"
+          rel="author noopener"
+          className="w-fit text-[color:var(--muted-foreground)] underline decoration-[color:var(--tint-25)] underline-offset-2 hover:text-[color:var(--foreground)]"
+        >
+          Made by {site.author.name} ↗
+        </a>
       </div>
     </PanelSurface>
   );
