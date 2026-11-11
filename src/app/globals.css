@@ -2,7 +2,6 @@
 @source "../";
 @source "../toolcraft/ui";
 @import "tw-animate-css";
-@import "@fontsource-variable/inter";
 @import "../toolcraft/ui/styles.css";
 
 @theme {
@@ -11,7 +10,7 @@
   --text-2xs--line-height: 0.875rem;
   --text-xs-plus: 0.8125rem;
   --text-xs-plus--line-height: 1.125rem;
-  --font-sans: "Inter Variable", sans-serif;
+  --font-sans: var(--font-intern), system-ui, sans-serif;
   --font-mono:
     ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --radius-xs: 0.125rem;

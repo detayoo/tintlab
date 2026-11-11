@@ -206,14 +206,20 @@ export function labelGeometry(design: GradientDesign, width: number, height: num
   return { fontSize, top, inset };
 }
 
-export function drawLabels(ctx: CanvasRenderingContext2D, design: GradientDesign, width: number, height: number) {
+export function drawLabels(
+  ctx: CanvasRenderingContext2D,
+  design: GradientDesign,
+  width: number,
+  height: number,
+  fontFamily = "system-ui, sans-serif",
+) {
   const { labels } = design;
   if (!labels.show) return;
   const { fontSize, top, inset } = labelGeometry(design, width, height);
   ctx.save();
   ctx.fillStyle = labels.color;
   ctx.textBaseline = "top";
-  ctx.font = `${labels.weight} ${fontSize}px "Inter Variable", Inter, system-ui, sans-serif`;
+  ctx.font = `${labels.weight} ${fontSize}px ${fontFamily}`;
   ctx.textAlign = "left";
   ctx.fillText(labels.city, inset, top);
   ctx.textAlign = "right";

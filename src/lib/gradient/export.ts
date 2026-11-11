@@ -1,6 +1,6 @@
 "use client";
 
-import { drawLabels, renderDesign } from "./render";
+import { drawLabels, labelGeometry, renderDesign } from "./render";
 import type { GradientDesign } from "./types";
 
 let worker: Worker | null = null;
@@ -46,8 +46,13 @@ export async function exportPng(design: GradientDesign, width: number, height: n
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas is not available in this browser.");
   ctx.putImageData(image, 0, 0);
-  await document.fonts?.ready;
-  drawLabels(ctx, design, w, h);
+  // Labels use the app's typeface (Intern), resolved from the page so exports match the canvas.
+  const fontFamily = getComputedStyle(document.body).fontFamily;
+  if (design.labels.show) {
+    const { fontSize } = labelGeometry(design, w, h);
+    await document.fonts?.load(`${design.labels.weight} ${fontSize}px ${fontFamily}`).catch(() => undefined);
+  }
+  drawLabels(ctx, design, w, h, fontFamily);
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Couldn't encode the PNG."))), "image/png"),
   );
