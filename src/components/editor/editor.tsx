@@ -141,17 +141,17 @@ export function Editor() {
       }
       if (mod) return;
 
-      if (e.shiftKey && (e.code === "Digit1" || key === "!")) {
+      if (e.shiftKey && (e.code === "Digit1" || key === "!" || key === "1")) {
         s.requestFit();
         return;
       }
-      if (e.shiftKey && (e.code === "Digit0" || key === ")")) {
+      if (e.shiftKey && (e.code === "Digit0" || key === ")" || key === "0")) {
         const cx = window.innerWidth / 2, cy = window.innerHeight / 2;
         const k = 1 / s.viewport.zoom;
         s.setViewport({ zoom: 1, x: cx - (cx - s.viewport.x) * k, y: cy - (cy - s.viewport.y) * k });
         return;
       }
-      if (e.shiftKey && (e.code === "Digit2" || key === "@") && sel) {
+      if (e.shiftKey && (e.code === "Digit2" || key === "@" || key === "2") && sel) {
         const vp = fitViewport([sel], window.innerWidth, window.innerHeight);
         if (vp) s.setViewport(vp);
         return;
@@ -204,7 +204,7 @@ export function Editor() {
             if (files.length) importFiles(files);
           }}
         />
-        <Toaster position="bottom-left" theme="dark" />
+        <Toaster position="top-center" theme="dark" />
       </main>
     </TooltipProvider>
   );

@@ -142,7 +142,8 @@ function cleanProfile(means: (Lab | null)[]): Lab[] {
 }
 
 /** Greedy stop placement: keep inserting the profile sample with the largest interpolation error. */
-function profileToStops(profile: Lab[], maxStops: number, tolerance = 0.014): GradientStop[] {
+function profileToStops(profile: Lab[], maxStops: number, space: "oklab" | "srgb" = "oklab", tolerance = 0.014): GradientStop[] {
+  const rgbs = profile.map((p) => oklabToRgb(p));
   const n = profile.length;
   const tAt = (k: number) => (k === 0 ? 0 : k === n - 1 ? 1 : (k + 0.5) / n);
   const picked = [0, n - 1];
@@ -153,8 +154,14 @@ function profileToStops(profile: Lab[], maxStops: number, tolerance = 0.014): Gr
       const a = picked[s], b = picked[s + 1];
       for (let k = a + 1; k < b; k++) {
         const f = (k - a) / (b - a);
-        const pa = profile[a], pb = profile[b];
-        const interp: Lab = [pa[0] + (pb[0] - pa[0]) * f, pa[1] + (pb[1] - pa[1]) * f, pa[2] + (pb[2] - pa[2]) * f];
+        let interp: Lab;
+        if (space === "srgb") {
+          const ra = rgbs[a], rb = rgbs[b];
+          interp = rgbToOklab([ra[0] + (rb[0] - ra[0]) * f, ra[1] + (rb[1] - ra[1]) * f, ra[2] + (rb[2] - ra[2]) * f]);
+        } else {
+          const pa = profile[a], pb = profile[b];
+          interp = [pa[0] + (pb[0] - pa[0]) * f, pa[1] + (pb[1] - pa[1]) * f, pa[2] + (pb[2] - pa[2]) * f];
+        }
         const e = labDistance(interp, profile[k]);
         if (e > worstErr) {
           worstErr = e;
@@ -168,6 +175,13 @@ function profileToStops(profile: Lab[], maxStops: number, tolerance = 0.014): Gr
   return picked
     .sort((a, b) => a - b)
     .map((k) => ({ color: rgbToHex(oklabToRgb(profile[k])), position: `${Math.round(tAt(k) * 1000) / 10}%` }));
+}
+
+/** Fits stops in both blend spaces and keeps whichever needs fewer stops (sRGB wins ties, like most source art). */
+function fitStops(profile: Lab[], maxStops: number): { stops: GradientStop[]; colorSpace: "srgb" | "oklab" } {
+  const srgb = profileToStops(profile, maxStops, "srgb");
+  const oklab = profileToStops(profile, maxStops, "oklab");
+  return oklab.length < srgb.length ? { stops: oklab, colorSpace: "oklab" } : { stops: srgb, colorSpace: "srgb" };
 }
 
 export function extractGradient(image: ImageData, maxStops = 5): ExtractionResult {
@@ -224,11 +238,11 @@ export function extractGradient(image: ImageData, maxStops = 5): ExtractionResul
           mode: "horizon",
           horizon: Math.round(hy * 1000) / 10,
           softness: 0,
-          sky: profileToStops(cleanProfile(sky.means.slice(0, 32)), half),
-          ground: profileToStops(cleanProfile(ground.means.slice(0, 32)), half),
+          sky: profileToStops(cleanProfile(sky.means.slice(0, 32)), half, "srgb"),
+          ground: profileToStops(cleanProfile(ground.means.slice(0, 32)), half, "srgb"),
           hueOffset: 0,
           saturation: 100,
-          colorSpace: "oklab",
+          colorSpace: "srgb",
         },
       };
     }
@@ -237,7 +251,8 @@ export function extractGradient(image: ImageData, maxStops = 5): ExtractionResul
   const PROFILE_BINS = 48;
   let profile = cleanProfile(binProfile(px, best.field, PROFILE_BINS).means);
   const confidence = Math.max(0, Math.min(1, 1 - best.error / variance));
-  const common = { hueOffset: 0, saturation: 100, colorSpace: "oklab" as const, scale: 100 };
+  const fitted = fitStops(profile, maxStops);
+  const common = { hueOffset: 0, saturation: 100, colorSpace: fitted.colorSpace, scale: 100 };
 
   if (best.kind === "linear") {
     let angle = best.angle!;
@@ -249,7 +264,7 @@ export function extractGradient(image: ImageData, maxStops = 5): ExtractionResul
     return {
       model: `Linear ${angle}°`,
       confidence,
-      design: { ...common, mode: "free", gradientType: "linear", angle, stops: profileToStops(profile, maxStops) },
+      design: { ...common, mode: "free", gradientType: "linear", angle, stops: fitStops(profile, maxStops).stops },
     };
   }
   if (best.kind === "radial") {
@@ -262,13 +277,13 @@ export function extractGradient(image: ImageData, maxStops = 5): ExtractionResul
         gradientType: "radial",
         centerX: best.cx! * 100,
         centerY: best.cy! * 100,
-        stops: profileToStops(profile, maxStops),
+        stops: fitted.stops,
       },
     };
   }
   return {
     model: "Angular",
     confidence,
-    design: { ...common, mode: "free", gradientType: "angular", angle: 0, centerX: 50, centerY: 50, stops: profileToStops(profile, maxStops) },
+    design: { ...common, mode: "free", gradientType: "angular", angle: 0, centerX: 50, centerY: 50, stops: fitted.stops },
   };
 }
