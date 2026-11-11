@@ -167,3 +167,29 @@ export function applyGlass(image: ImageData, design: GradientDesign) {
     }
   }
 }
+
+/** Frosted wash over the whole frame — the soft "app sidebar" gradient. */
+export function applyFrost(image: ImageData, design: GradientDesign) {
+  const f = design.frost;
+  const { width: w, height: h, data } = image;
+  const m = Math.min(w, h);
+  const buf = new Float32Array(w * h * 3);
+  for (let i = 0, j = 0; i < data.length; i += 4, j += 3) {
+    buf[j] = data[i];
+    buf[j + 1] = data[i + 1];
+    buf[j + 2] = data[i + 2];
+  }
+  boxBlur(buf, w, h, Math.round(((f.blur / 100) * m) / 2));
+  const tint = hexToRgb(f.tint);
+  for (let y = 0; y < h; y++) {
+    const fy = (y + 0.5) / h;
+    const ta = (f.top + (f.bottom - f.top) * fy) / 100;
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, j = (y * w + x) * 3;
+      const n = hash(x, y) * 1.2; // re-dither after blurring
+      data[i] = buf[j] * (1 - ta) + tint[0] * ta + n;
+      data[i + 1] = buf[j + 1] * (1 - ta) + tint[1] * ta + n;
+      data[i + 2] = buf[j + 2] * (1 - ta) + tint[2] * ta + n;
+    }
+  }
+}

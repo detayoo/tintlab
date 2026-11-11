@@ -7,6 +7,15 @@ export type GradientMode = "horizon" | "repeating" | "free" | "mesh";
 /** A soft color blob for mesh mode. x / y / radius are % of the frame. */
 export type MeshPoint = { x: number; y: number; color: string; radius: number };
 
+/** Full-frame frosted wash: blurs the gradient and lays a tint veil that fades top → bottom. */
+export type FrostSettings = {
+  show: boolean;
+  blur: number; // % of the frame's shorter side
+  tint: string;
+  top: number; // veil opacity at the top, 0..100
+  bottom: number; // veil opacity at the bottom, 0..100
+};
+
 /** A frosted-glass panel composited over the gradient (e.g. an app sidebar). Values in %. */
 export type GlassSettings = {
   show: boolean;
@@ -65,6 +74,7 @@ export type GradientDesign = {
   colorSpace: ColorSpace;
   randomizeEveryStop: boolean;
   labels: LabelSettings;
+  frost: FrostSettings;
   glass: GlassSettings;
 };
 
@@ -110,6 +120,14 @@ export const defaultLabels: LabelSettings = {
   weight: 400,
   position: 50,
   inset: 4,
+};
+
+export const defaultFrost: FrostSettings = {
+  show: false,
+  blur: 6,
+  tint: "#F3F5F9",
+  top: 22,
+  bottom: 86,
 };
 
 export const defaultGlass: GlassSettings = {
@@ -173,6 +191,7 @@ export const defaultDesign: GradientDesign = {
   colorSpace: "srgb",
   randomizeEveryStop: true,
   labels: defaultLabels,
+  frost: defaultFrost,
   glass: defaultGlass,
 };
 

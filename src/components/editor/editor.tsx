@@ -236,7 +236,7 @@ function ZoomControls({ onHelp }: { onHelp: () => void }) {
   const btn =
     "grid size-7 place-items-center rounded-md text-[color:var(--muted-foreground)] hover:bg-white/8 hover:text-[color:var(--foreground)] [&_svg]:size-3.5";
   return (
-    <div className="toolcraft-panel-surface floating-popup-surface pointer-events-auto absolute right-[336px] bottom-4 hidden items-center gap-0.5 rounded-lg border p-0.5 lg:flex">
+    <div className="toolcraft-panel-surface floating-popup-surface pointer-events-auto absolute right-[336px] bottom-4 hidden items-center gap-0.5 rounded-lg border p-0.5 xl:flex">
       <button type="button" aria-label="Zoom out" className={btn} onClick={() => zoomBy(0.8)}>
         <MinusIcon />
       </button>

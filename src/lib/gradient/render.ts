@@ -1,6 +1,6 @@
 import { clamp, hexToRgb, oklabToRgb, rgbToOklab, shiftHue, type RGB } from "./color";
 import type { ColorSpace, GradientDesign, GradientStop } from "./types";
-import { renderMesh, applyGlass } from "./mesh";
+import { renderMesh, applyFrost, applyGlass } from "./mesh";
 
 export type ResolvedStop = { color: string; rgb: RGB; alpha: number; t: number };
 
@@ -127,6 +127,7 @@ export type RenderOptions = { grainScale?: number };
 export function renderDesign(design: GradientDesign, width: number, height: number, options: RenderOptions = {}): ImageData {
   const w = Math.max(1, Math.round(width)), h = Math.max(1, Math.round(height));
   const image = design.mode === "mesh" ? renderMesh(design, w, h, options) : renderBase(design, w, h, options);
+  if (design.frost?.show) applyFrost(image, design);
   if (design.glass?.show) applyGlass(image, design);
   return image;
 }

@@ -20,7 +20,7 @@ import { useEditor, useSelectedNode } from "@/store/editor";
 import { defaultDesign, sizePresets, type FrameNode, type GradientDesign, type ImageNode } from "@/lib/gradient/types";
 import { presets } from "@/lib/gradient/presets";
 import { designToCss, designToCssSnippet, designToTokens } from "@/lib/gradient/css";
-import { defaultGlass, type GlassSettings } from "@/lib/gradient/types";
+import { defaultFrost, defaultGlass, type FrostSettings, type GlassSettings } from "@/lib/gradient/types";
 import { ExportSection } from "./export-section";
 import { ImageInspector } from "./image-inspector";
 
@@ -140,6 +140,8 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
           </>
         )}
       </PanelSection>
+
+      <FrostSection frame={frame} />
 
       <PanelSection title="Color">
         <SliderControl name="Hue offset" min={-180} max={180} step={1} unit="°" value={d.hueOffset} onValueChange={(v) => set({ hueOffset: v })} />
@@ -348,6 +350,27 @@ function MeshControls({ frame }: { frame: FrameNode }) {
   );
 }
 
+function FrostSection({ frame }: { frame: FrameNode }) {
+  const f = frame.design.frost ?? defaultFrost;
+  const { updateDesign } = useEditor.getState();
+  const set = (patch: Partial<FrostSettings>, key = Object.keys(patch).join(",")) =>
+    updateDesign(frame.id, { frost: { ...f, ...patch } }, { coalesce: `${frame.id}:frost:${key}` });
+
+  return (
+    <PanelSection title="Frost" description="Turns any gradient into a soft, frosted sidebar-style wash: blurred, with a tint that fades from top to bottom.">
+      <SwitchControl name="Frosted" checked={f.show} onCheckedChange={(v) => updateDesign(frame.id, { frost: { ...f, show: v } })} />
+      {f.show ? (
+        <>
+          <SliderControl name="Blur" min={0} max={20} step={0.1} value={f.blur} onValueChange={(v) => set({ blur: v })} />
+          <ColorControl name="Veil" hex={f.tint} onValueChange={(v) => set({ tint: v.hex }, "tint")} />
+          <SliderControl name="Veil at top" min={0} max={100} step={1} unit="%" value={f.top} onValueChange={(v) => set({ top: v })} />
+          <SliderControl name="Veil at bottom" min={0} max={100} step={1} unit="%" value={f.bottom} onValueChange={(v) => set({ bottom: v })} />
+        </>
+      ) : null}
+    </PanelSection>
+  );
+}
+
 const glassLayouts: Record<string, Partial<GlassSettings>> = {
   "left-sidebar": { x: 10, y: 14, width: 21.5, height: 72 },
   "right-sidebar": { x: 68.5, y: 14, width: 21.5, height: 72 },
@@ -365,7 +388,7 @@ function GlassSection({ frame }: { frame: FrameNode }) {
   return (
     <PanelSection
       title="Glass panel"
-      description="A frosted sidebar or card over the gradient, baked into the export."
+      description="Optional: composite a frosted window or card on top, for mockups."
       collapsible
       collapsed={collapsed}
       onCollapsedChange={setCollapsed}

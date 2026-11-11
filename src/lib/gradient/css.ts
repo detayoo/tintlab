@@ -10,6 +10,15 @@ const list = (stops: ResolvedStop[], map: (t: number) => number = (t) => t) =>
 
 /** CSS `background` value approximating the design (grain is not representable in CSS). */
 export function designToCss(design: GradientDesign): string {
+  const base = baseCss(design);
+  if (!design.frost?.show) return base;
+  const f = design.frost;
+  const hex = f.tint.replace("#", "");
+  const rgb = [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(" ");
+  return `linear-gradient(180deg, rgb(${rgb} / ${f.top}%), rgb(${rgb} / ${f.bottom}%)), ${base}`;
+}
+
+function baseCss(design: GradientDesign): string {
   const space = design.colorSpace === "oklab" ? "in oklab " : "";
   const at = `at ${design.centerX}% ${design.centerY}%`;
 
@@ -90,7 +99,7 @@ export function designToCssSnippet(design: GradientDesign, name = "gradient"): s
 export function designToTokens(design: GradientDesign) {
   const res = (stops: GradientDesign["stops"]) =>
     resolveStops(stops, design).map((s) => ({ color: s.color, position: formatPosition(s.t), opacity: Math.round(s.alpha * 100) }));
-  const glass = design.glass?.show ? { glass: design.glass } : {};
+  const glass = { ...(design.glass?.show ? { glass: design.glass } : {}), ...(design.frost?.show ? { frost: design.frost } : {}) };
   if (design.mode === "mesh") return { mode: design.mode, base: design.meshBase, points: design.mesh, warp: design.warp, ...glass };
   return design.mode === "horizon"
     ? { mode: design.mode, horizon: design.horizon, sky: res(design.sky), ground: res(design.ground), ...glass }

@@ -260,6 +260,7 @@ export const useEditor = create<EditorState>((set, get) => ({
                   ...n.design,
                   labels: { ...defaultDesign.labels, ...n.design.labels },
                   glass: { ...defaultDesign.glass, ...n.design.glass },
+                  frost: { ...defaultDesign.frost, ...n.design.frost },
                 },
               }
             : n,

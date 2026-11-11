@@ -1,4 +1,4 @@
-import { defaultDesign, defaultGlass, defaultMesh, type GradientDesign, type GradientStop, type MeshPoint } from "./types";
+import { defaultDesign, defaultFrost, defaultGlass, defaultMesh, type GradientDesign, type GradientStop, type MeshPoint } from "./types";
 
 const s = (...pairs: [string, number][]): GradientStop[] => pairs.map(([color, p]) => ({ color, position: `${p}%` }));
 
@@ -30,8 +30,31 @@ const mesh = (points: MeshPoint[], base: string, extra: Partial<GradientDesign> 
 
 export const presets: Preset[] = [
   {
+    id: "frosted-sidebar",
+    name: "Frosted sidebar",
+    design: mesh(
+      [
+        { x: 8, y: 6, color: "#86A9D8", radius: 34 },
+        { x: 70, y: 2, color: "#A9C0E0", radius: 30 },
+        { x: 100, y: 26, color: "#C2D2E8", radius: 26 },
+        { x: 0, y: 40, color: "#9EB7DA", radius: 22 },
+        { x: 50, y: 70, color: "#E6E9EE", radius: 36 },
+        { x: 40, y: 100, color: "#ECEDEF", radius: 34 },
+      ],
+      "#DCE3EC",
+      { frost: { ...defaultFrost, show: true }, warp: 30 },
+    ),
+    size: [560, 1240],
+  },
+  {
+    id: "frosted-wallpaper",
+    name: "Frosted wash",
+    design: mesh(defaultMesh, "#3F70B5", { frost: { ...defaultFrost, show: true, top: 12, bottom: 70, blur: 4 } }),
+    size: [3456, 2234],
+  },
+  {
     id: "glass-sidebar",
-    name: "Glass sidebar",
+    name: "Glass window",
     design: mesh(defaultMesh, "#3F70B5", { glass: { ...defaultGlass, show: true } }),
     size: [3456, 2234],
   },
