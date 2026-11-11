@@ -197,6 +197,39 @@ function renderBase(design: GradientDesign, w: number, h: number, options: Rende
   return image;
 }
 
+/** City name from the viewer's time zone, e.g. "Africa/Lagos" → "Lagos". */
+export function localCity(): string {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+    return zone.split("/").pop()?.replace(/_/g, " ") || "Local";
+  } catch {
+    return "Local";
+  }
+}
+
+export function localTime(date = new Date()): string {
+  const h = date.getHours(), m = date.getMinutes();
+  return `${h % 12 || 12}.${String(m).padStart(2, "0")}${h < 12 ? "am" : "pm"}`;
+}
+
+/** The [left, right] label strings for a design. */
+export function labelText(design: GradientDesign): [string, string] {
+  const { labels } = design;
+  if (labels.source === "custom") return [labels.city, labels.time];
+  if (labels.source === "time") return [localCity(), localTime()];
+  // "colors": the gradient's start and end colors, so labels follow every iteration.
+  if (design.mode === "mesh") {
+    const first = design.mesh[0]?.color ?? design.meshBase;
+    return [shiftHue(first, design.hueOffset, design.saturation / 100), shiftHue(design.meshBase, design.hueOffset, design.saturation / 100)];
+  }
+  if (design.mode === "horizon") {
+    const sky = resolveStops(design.sky, design), ground = resolveStops(design.ground, design);
+    return [sky[0].color, ground[ground.length - 1].color];
+  }
+  const stops = resolveStops(design.stops, design);
+  return [stops[0].color, stops[stops.length - 1].color];
+}
+
 export function labelGeometry(design: GradientDesign, width: number, height: number) {
   const { labels } = design;
   const fontSize = (labels.size / 100) * Math.min(width, height);
@@ -221,8 +254,9 @@ export function drawLabels(
   ctx.textBaseline = "top";
   ctx.font = `${labels.weight} ${fontSize}px ${fontFamily}`;
   ctx.textAlign = "left";
-  ctx.fillText(labels.city, inset, top);
+  const [left, right] = labelText(design);
+  ctx.fillText(left, inset, top);
   ctx.textAlign = "right";
-  ctx.fillText(labels.time, width - inset, top);
+  ctx.fillText(right, width - inset, top);
   ctx.restore();
 }

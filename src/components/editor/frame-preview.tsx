@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { labelGeometry } from "@/lib/gradient/render";
+import { labelGeometry, labelText } from "@/lib/gradient/render";
 import { releasePreview, requestPreview } from "@/lib/gradient/preview";
 import type { GradientDesign } from "@/lib/gradient/types";
 
@@ -58,6 +58,7 @@ export function FramePreview({
 
   const { fontSize, top, inset } = labelGeometry(design, width, height);
   const labels = design.labels;
+  const [leftLabel, rightLabel] = labelText(design);
 
   return (
     <div className="checkerboard absolute inset-0 overflow-hidden">
@@ -75,8 +76,8 @@ export function FramePreview({
             fontWeight: labels.weight,
           }}
         >
-          <span>{labels.city}</span>
-          <span>{labels.time}</span>
+          <span>{leftLabel}</span>
+          <span>{rightLabel}</span>
         </div>
       ) : null}
     </div>

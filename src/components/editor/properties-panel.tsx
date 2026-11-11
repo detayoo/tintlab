@@ -20,7 +20,8 @@ import { useEditor, useSelectedNode } from "@/store/editor";
 import { defaultDesign, sizePresets, type FrameNode, type GradientDesign, type ImageNode } from "@/lib/gradient/types";
 import { presets } from "@/lib/gradient/presets";
 import { designToCss, designToCssSnippet, designToTokens } from "@/lib/gradient/css";
-import { defaultFrost, defaultGlass, type FrostSettings, type GlassSettings } from "@/lib/gradient/types";
+import { defaultFrost, defaultGlass, type FrostSettings, type GlassSettings, type LabelSource } from "@/lib/gradient/types";
+import { labelText } from "@/lib/gradient/render";
 import { ExportSection } from "./export-section";
 import { ImageInspector } from "./image-inspector";
 
@@ -228,13 +229,32 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
         <SwitchControl name="Show labels" checked={d.labels.show} onCheckedChange={(v) => set({ labels: { ...d.labels, show: v } })} />
         {d.labels.show ? (
           <>
-            <TextInputControl
-              inputsPerRow={2}
-              inputs={[
-                { name: "City", value: d.labels.city, onValueChange: (v) => set({ labels: { ...d.labels, city: v } }, "labels.city") },
-                { name: "Time", value: d.labels.time, onValueChange: (v) => set({ labels: { ...d.labels, time: v } }, "labels.time") },
+            <SegmentedControl
+              name="Label text"
+              value={d.labels.source}
+              options={[
+                { label: "Colors", value: "colors" },
+                { label: "Local time", value: "time" },
+                { label: "Custom", value: "custom" },
               ]}
+              onValueChange={(v) => {
+                const source = v as LabelSource;
+                // Seed custom text from whatever is showing now, so switching never blanks the frame.
+                const [left, right] = labelText(d);
+                updateDesign(frame.id, {
+                  labels: { ...d.labels, source, ...(source === "custom" && !d.labels.city && !d.labels.time ? { city: left, time: right } : {}) },
+                });
+              }}
             />
+            {d.labels.source === "custom" ? (
+              <TextInputControl
+                inputsPerRow={2}
+                inputs={[
+                  { name: "Left", value: d.labels.city, onValueChange: (v) => set({ labels: { ...d.labels, city: v } }, "labels.city") },
+                  { name: "Right", value: d.labels.time, onValueChange: (v) => set({ labels: { ...d.labels, time: v } }, "labels.time") },
+                ]}
+              />
+            ) : null}
             <ColorControl name="Text color" hex={d.labels.color} onValueChange={(v) => set({ labels: { ...d.labels, color: v.hex } }, "labels.color")} />
             <SliderControl name="Text size" min={1} max={12} step={0.1} value={d.labels.size} onValueChange={(v) => set({ labels: { ...d.labels, size: v } }, "labels.size")} />
             <SliderControl name="Side inset" min={0} max={25} step={0.5} unit="%" value={d.labels.inset} onValueChange={(v) => set({ labels: { ...d.labels, inset: v } }, "labels.inset")} />

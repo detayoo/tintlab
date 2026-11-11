@@ -52,6 +52,20 @@ type EditorState = {
   hydrate: () => Promise<void>;
 };
 
+/** Older documents stored "Lagos / 6.00pm" as hard-coded defaults; move them to the new color labels. */
+function migrateLabels(labels: Partial<GradientDesign["labels"]> | undefined): GradientDesign["labels"] {
+  const merged = { ...defaultDesign.labels, ...labels };
+  if (!labels?.source) {
+    const wasOldDefault = labels?.city === "Lagos" && labels?.time === "6.00pm";
+    merged.source = wasOldDefault ? "colors" : "custom";
+    if (wasOldDefault) {
+      merged.city = "";
+      merged.time = "";
+    }
+  }
+  return merged;
+}
+
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 let lastCoalesceKey: string | null = null;
@@ -259,7 +273,7 @@ export const useEditor = create<EditorState>((set, get) => ({
                 design: {
                   ...defaultDesign,
                   ...n.design,
-                  labels: { ...defaultDesign.labels, ...n.design.labels },
+                  labels: migrateLabels(n.design.labels),
                   glass: { ...defaultDesign.glass, ...n.design.glass },
                   frost: { ...defaultDesign.frost, ...n.design.frost },
                 },

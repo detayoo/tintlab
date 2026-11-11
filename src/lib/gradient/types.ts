@@ -32,8 +32,13 @@ export type GlassSettings = {
 };
 export type ColorSpace = "srgb" | "oklab";
 
+/** What the two labels display. */
+export type LabelSource = "colors" | "time" | "custom";
+
 export type LabelSettings = {
   show: boolean;
+  source: LabelSource;
+  /** Custom left / right text (used when source is "custom"). */
   city: string;
   time: string;
   color: string;
@@ -113,8 +118,9 @@ export type CanvasNode = FrameNode | ImageNode;
 
 export const defaultLabels: LabelSettings = {
   show: true,
-  city: "Lagos",
-  time: "6.00pm",
+  source: "colors",
+  city: "",
+  time: "",
   color: "#FFFFFF",
   size: 4.2,
   weight: 400,

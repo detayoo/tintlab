@@ -3,7 +3,7 @@
 A Figma-like workspace for iterating on gradients, built with Next.js and the
 [Toolcraft](https://toolcraft.sh) UI library.
 
-- **Horizon, Repeating and Free modes.** Horizon splits a frame into a sky and a ground gradient with a horizon line and optional city / time labels. Repeating tiles any gradient into mirrored bands. Free gives you linear, radial, angular and diamond gradients.
+- **Horizon, Repeating and Free modes.** Horizon splits a frame into a sky and a ground gradient with a horizon line and optional labels (gradient hex codes, local time or custom text). Repeating tiles any gradient into mirrored bands. Free gives you linear, radial, angular and diamond gradients.
 - **Mesh and Frost.** Mesh builds soft colour-blob gradients whose points you drag on the canvas. Frost turns any gradient into the soft, frosted "app sidebar" wash: blurred, with a tint veil that fades top to bottom. Start from the *Frosted sidebar* preset. An optional glass panel composites a frosted window or card on top for mockups.
 - **Iterate fast.** Hue offset, saturation, grain, sRGB / OKLab blending, one-key randomize (`R`), and 4 variations at a time (`⇧R`).
 - **Image → gradient.** Paste (`⌘V`), drop or place (`⇧⌘K`) any image. The app fits linear, radial, angular and horizon models in OKLab and picks the best match. Soft photos fall back to a mesh. The colour profile is then simplified into editable stops.
