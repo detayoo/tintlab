@@ -128,10 +128,20 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   updateNode: (id, patch, opts) =>
-    get().change(
-      (doc) => ({ nodes: doc.nodes.map((n) => (n.id === id ? ({ ...n, ...patch } as CanvasNode) : n)) }),
-      opts,
-    ),
+    get().change((doc) => {
+      const target = doc.nodes.find((n) => n.id === id);
+      const delta = target && patch.width !== undefined && !opts?.coalesce?.startsWith("resize") ? patch.width - target.width : 0;
+      return {
+        nodes: doc.nodes.map((n) => {
+          if (n.id === id) return { ...n, ...patch } as CanvasNode;
+          // Push neighbours on the same row so a frame that grows never overlaps them.
+          if (target && delta > 0 && n.x >= target.x + target.width && n.y < target.y + target.height && n.y + n.height > target.y) {
+            return { ...n, x: n.x + delta };
+          }
+          return n;
+        }),
+      };
+    }, opts),
 
   updateDesign: (id, patch, opts) =>
     get().change(
