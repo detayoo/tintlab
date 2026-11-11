@@ -38,6 +38,21 @@ export function randomizeDesign(design: GradientDesign): GradientDesign {
       ground: randomizeStops(design.ground, every),
     };
   }
+  if (design.mode === "mesh") {
+    const colors = every ? design.mesh.map(wildColor) : harmoniousColors(design.mesh.length + 1);
+    return {
+      ...design,
+      hueOffset: 0,
+      meshBase: every ? wildColor() : colors[colors.length - 1],
+      mesh: design.mesh.map((p, i) => ({
+        ...p,
+        color: colors[i],
+        x: Math.round(rand(0, 100)),
+        y: Math.round(rand(0, 100)),
+        radius: Math.round(rand(18, 45)),
+      })),
+    };
+  }
   return { ...design, hueOffset: 0, stops: randomizeStops(design.stops, every) };
 }
 
@@ -51,6 +66,12 @@ export function varyDesign(design: GradientDesign, amount = 1): GradientDesign {
     stops: drift(design.stops),
     sky: drift(design.sky),
     ground: drift(design.ground),
+    mesh: design.mesh.map((p) => ({
+      ...p,
+      color: shiftHue(p.color, rand(-18, 18) * amount),
+      x: Math.min(100, Math.max(0, p.x + rand(-12, 12) * amount)),
+      y: Math.min(100, Math.max(0, p.y + rand(-12, 12) * amount)),
+    })),
     horizon: design.mode === "horizon" ? Math.min(85, Math.max(15, design.horizon + rand(-8, 8) * amount)) : design.horizon,
   };
 }

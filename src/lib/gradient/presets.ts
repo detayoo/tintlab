@@ -1,8 +1,8 @@
-import { defaultDesign, type GradientDesign, type GradientStop } from "./types";
+import { defaultDesign, defaultGlass, defaultMesh, type GradientDesign, type GradientStop, type MeshPoint } from "./types";
 
 const s = (...pairs: [string, number][]): GradientStop[] => pairs.map(([color, p]) => ({ color, position: `${p}%` }));
 
-export type Preset = { id: string; name: string; design: GradientDesign };
+export type Preset = { id: string; name: string; design: GradientDesign; /** Optional frame size the preset is designed for. */ size?: [number, number] };
 
 const horizon = (sky: GradientStop[], ground: GradientStop[], horizonAt = 46): GradientDesign => ({
   ...defaultDesign,
@@ -19,7 +19,50 @@ const free = (stops: GradientStop[], extra: Partial<GradientDesign> = {}): Gradi
   ...extra,
 });
 
+const mesh = (points: MeshPoint[], base: string, extra: Partial<GradientDesign> = {}): GradientDesign => ({
+  ...defaultDesign,
+  mode: "mesh",
+  mesh: points,
+  meshBase: base,
+  labels: { ...defaultDesign.labels, show: false },
+  ...extra,
+});
+
 export const presets: Preset[] = [
+  {
+    id: "glass-sidebar",
+    name: "Glass sidebar",
+    design: mesh(defaultMesh, "#3F70B5", { glass: { ...defaultGlass, show: true } }),
+    size: [3456, 2234],
+  },
+  {
+    id: "aurora",
+    name: "Aurora",
+    design: mesh(
+      [
+        { x: 20, y: 20, color: "#7CFFCB", radius: 30 },
+        { x: 75, y: 30, color: "#4A6CFF", radius: 34 },
+        { x: 40, y: 80, color: "#B65CFF", radius: 32 },
+        { x: 90, y: 90, color: "#0B1B3F", radius: 30 },
+      ],
+      "#0B1230",
+      { warp: 60 },
+    ),
+  },
+  {
+    id: "peach-mesh",
+    name: "Peach mesh",
+    design: mesh(
+      [
+        { x: 15, y: 10, color: "#FFD3B8", radius: 35 },
+        { x: 85, y: 25, color: "#FF8E8E", radius: 30 },
+        { x: 30, y: 85, color: "#FFB65C", radius: 32 },
+        { x: 80, y: 85, color: "#C86BFA", radius: 30 },
+      ],
+      "#FFC7A6",
+      { grain: 22, colorSpace: "oklab" },
+    ),
+  },
   {
     id: "lagos-dusk",
     name: "Lagos dusk",

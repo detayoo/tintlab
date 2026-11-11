@@ -27,6 +27,9 @@ type EditorState = {
   hydrated: boolean;
   /** Bumped to ask the canvas to zoom-to-fit after layout-changing events. */
   fitRequest: number;
+  /** Index of the mesh point being edited on the selected frame. */
+  activeMeshPoint: number;
+  setActiveMeshPoint: (i: number) => void;
 
   setTool: (tool: Tool) => void;
   setViewport: (v: Viewport | ((v: Viewport) => Viewport)) => void;
@@ -100,10 +103,12 @@ export const useEditor = create<EditorState>((set, get) => ({
   viewport: { x: 0, y: 0, zoom: 0.25 },
   hydrated: false,
   fitRequest: 0,
+  activeMeshPoint: 0,
+  setActiveMeshPoint: (i) => set({ activeMeshPoint: i }),
 
   setTool: (tool) => set({ tool }),
   setViewport: (v) => set((s) => ({ viewport: typeof v === "function" ? v(s.viewport) : v })),
-  select: (id) => set({ selectedId: id }),
+  select: (id) => set((s) => (s.selectedId === id ? s : { selectedId: id, activeMeshPoint: 0 })),
   requestFit: () => set((s) => ({ fitRequest: s.fitRequest + 1 })),
 
   change: (fn, opts) => {
@@ -237,7 +242,17 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (saved?.nodes?.length) {
         // Back-fill new design fields for documents saved by older versions.
         const nodes = saved.nodes.map((n) =>
-          n.kind === "frame" ? { ...n, design: { ...defaultDesign, ...n.design, labels: { ...defaultDesign.labels, ...n.design.labels } } } : n,
+          n.kind === "frame"
+            ? {
+                ...n,
+                design: {
+                  ...defaultDesign,
+                  ...n.design,
+                  labels: { ...defaultDesign.labels, ...n.design.labels },
+                  glass: { ...defaultDesign.glass, ...n.design.glass },
+                },
+              }
+            : n,
         );
         set({ doc: { nodes }, selectedId: nodes.find((n) => n.kind === "frame")?.id ?? null });
       }

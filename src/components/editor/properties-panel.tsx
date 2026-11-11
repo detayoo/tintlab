@@ -19,31 +19,26 @@ import {
 import { useEditor, useSelectedNode } from "@/store/editor";
 import { defaultDesign, sizePresets, type FrameNode, type GradientDesign, type ImageNode } from "@/lib/gradient/types";
 import { presets } from "@/lib/gradient/presets";
-import { resolveStops } from "@/lib/gradient/render";
-import { designToCssSnippet, designToTokens } from "@/lib/gradient/css";
+import { designToCss, designToCssSnippet, designToTokens } from "@/lib/gradient/css";
+import { defaultGlass, type GlassSettings } from "@/lib/gradient/types";
 import { ExportSection } from "./export-section";
 import { ImageInspector } from "./image-inspector";
 
 const coalesceKey = (meta: ControlChangeMeta | undefined, fallback: string) =>
   meta?.history === "merge" ? meta.historyGroup ?? fallback : fallback;
 
-function PresetGrid({ onPick }: { onPick: (design: GradientDesign) => void }) {
+function PresetGrid({ onPick }: { onPick: (design: GradientDesign, size?: [number, number]) => void }) {
   return (
     <div className="grid grid-cols-3 gap-1.5" data-testid="presets">
       {presets.map((preset) => {
         const d = preset.design;
-        const css =
-          d.mode === "horizon"
-            ? `linear-gradient(180deg, ${resolveStops(d.sky, d).map((s) => `${s.color} ${s.t * d.horizon}%`).join(", ")}, ${resolveStops(d.ground, d)
-                .map((s) => `${s.color} ${d.horizon + s.t * (100 - d.horizon)}%`)
-                .join(", ")})`
-            : `linear-gradient(${d.gradientType === "linear" ? d.angle : 180}deg, ${resolveStops(d.stops, d).map((s) => s.color).join(", ")})`;
+        const css = designToCss(d);
         return (
           <button
             key={preset.id}
             type="button"
             title={preset.name}
-            onClick={() => onPick(structuredClone(d))}
+            onClick={() => onPick(structuredClone(d), preset.size)}
             className="group flex flex-col gap-1 rounded-md p-1 text-left hover:bg-white/5"
           >
             <span className="block h-11 w-full rounded-[5px] ring-1 ring-white/10 transition-transform duration-150 group-active:scale-[0.97]" style={{ background: css }} />
@@ -68,7 +63,7 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
     ...sizePresets.map((p) => ({ label: `${p.label} · ${p.value.replace("x", "×")}`, value: p.value })),
   ];
 
-  const isFree = d.mode !== "horizon";
+  const isFree = d.mode === "free" || d.mode === "repeating";
   const hasCenter = isFree && d.gradientType !== "linear";
 
   return (
@@ -86,10 +81,13 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
             { label: "Horizon", value: "horizon" },
             { label: "Repeating", value: "repeating" },
             { label: "Free", value: "free" },
+            { label: "Mesh", value: "mesh" },
           ]}
           onValueChange={(mode) => updateDesign(frame.id, { mode: mode as GradientDesign["mode"] })}
         />
-        {d.mode === "horizon" ? (
+        {d.mode === "mesh" ? (
+          <MeshControls frame={frame} />
+        ) : d.mode === "horizon" ? (
           <>
             <GradientControl
               key={`${frame.id}-sky`}
@@ -171,8 +169,15 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
         />
       </PanelSection>
 
+      <GlassSection frame={frame} />
+
       <PanelSection title="Presets">
-        <PresetGrid onPick={(design) => updateDesign(frame.id, { ...design, labels: d.labels })} />
+        <PresetGrid
+          onPick={(design, size) => {
+            updateDesign(frame.id, { ...design, labels: { ...d.labels, show: design.mode === "mesh" ? false : d.labels.show } });
+            if (size) updateNode(frame.id, { width: size[0], height: size[1] });
+          }}
+        />
       </PanelSection>
 
       <PanelSection title="Size">
@@ -271,6 +276,126 @@ function FrameProperties({ frame }: { frame: FrameNode }) {
         />
       </PanelSection>
     </Panel>
+  );
+}
+
+function MeshControls({ frame }: { frame: FrameNode }) {
+  const d = frame.design;
+  const active = useEditor((s) => s.activeMeshPoint);
+  const { updateDesign, setActiveMeshPoint } = useEditor.getState();
+  const index = Math.min(active, d.mesh.length - 1);
+  const point = d.mesh[index];
+  const setMesh = (mesh: GradientDesign["mesh"], key: string) => updateDesign(frame.id, { mesh }, { coalesce: `${frame.id}:mesh:${key}` });
+  const patchPoint = (patch: Partial<(typeof d.mesh)[number]>, key: string) =>
+    setMesh(d.mesh.map((p, i) => (i === index ? { ...p, ...patch } : p)), `${index}:${key}`);
+
+  return (
+    <>
+      <div className="flex flex-col gap-2" data-testid="mesh-points">
+        <div className="flex items-center justify-between text-xs-plus text-[color:var(--muted-foreground)]">
+          <span>Points</span>
+          <span className="text-2xs">Drag them on the canvas</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {d.mesh.map((p, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Edit point ${i + 1}`}
+              aria-pressed={i === index}
+              onClick={() => setActiveMeshPoint(i)}
+              className="size-7 rounded-full ring-1 ring-white/15 transition-transform duration-100 active:scale-95"
+              style={{ background: p.color, boxShadow: i === index ? "0 0 0 2px var(--popover), 0 0 0 4px var(--selection)" : undefined }}
+            />
+          ))}
+          {d.mesh.length < 8 ? (
+            <button
+              type="button"
+              aria-label="Add point"
+              onClick={() => {
+                setMesh([...d.mesh, { x: 50, y: 50, color: point?.color ?? "#FFFFFF", radius: 25 }], "add");
+                setActiveMeshPoint(d.mesh.length);
+              }}
+              className="grid size-7 place-items-center rounded-full border border-dashed border-white/25 text-[color:var(--muted-foreground)] hover:text-[color:var(--foreground)]"
+            >
+              +
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {point ? (
+        <>
+          <ColorControl key={`c-${index}`} name={`Point ${index + 1}`} hex={point.color} onValueChange={(v) => patchPoint({ color: v.hex }, "color")} />
+          <SliderControl name="Point size" min={4} max={90} step={1} unit="%" value={point.radius} onValueChange={(v) => patchPoint({ radius: v }, "radius")} />
+          {d.mesh.length > 1 ? (
+            <ActionsControl
+              name="Point"
+              showLabel={false}
+              actions={[{ value: "remove", label: `Remove point ${index + 1}` }]}
+              onAction={() => {
+                updateDesign(frame.id, { mesh: d.mesh.filter((_, i) => i !== index) });
+                setActiveMeshPoint(Math.max(0, index - 1));
+              }}
+            />
+          ) : null}
+        </>
+      ) : null}
+      <ColorControl name="Base" hex={d.meshBase} onValueChange={(v) => updateDesign(frame.id, { meshBase: v.hex }, { coalesce: `${frame.id}:meshBase` })} />
+      <SliderControl name="Blob size" min={25} max={300} step={1} unit="%" value={d.blend} onValueChange={(v) => updateDesign(frame.id, { blend: v }, { coalesce: `${frame.id}:blend` })} />
+      <SliderControl name="Warp" min={0} max={100} step={1} unit="%" value={d.warp} onValueChange={(v) => updateDesign(frame.id, { warp: v }, { coalesce: `${frame.id}:warp` })} />
+    </>
+  );
+}
+
+const glassLayouts: Record<string, Partial<GlassSettings>> = {
+  "left-sidebar": { x: 10, y: 14, width: 21.5, height: 72 },
+  "right-sidebar": { x: 68.5, y: 14, width: 21.5, height: 72 },
+  window: { x: 10, y: 14, width: 80, height: 72 },
+  card: { x: 25, y: 30, width: 50, height: 40 },
+};
+
+function GlassSection({ frame }: { frame: FrameNode }) {
+  const g = frame.design.glass ?? defaultGlass;
+  const { updateDesign } = useEditor.getState();
+  const set = (patch: Partial<GlassSettings>, key = Object.keys(patch).join(",")) =>
+    updateDesign(frame.id, { glass: { ...g, ...patch } }, { coalesce: `${frame.id}:glass:${key}` });
+  const [collapsed, setCollapsed] = React.useState(!g.show);
+
+  return (
+    <PanelSection
+      title="Glass panel"
+      description="A frosted sidebar or card over the gradient, baked into the export."
+      collapsible
+      collapsed={collapsed}
+      onCollapsedChange={setCollapsed}
+    >
+      <SwitchControl name="Show glass panel" checked={g.show} onCheckedChange={(v) => updateDesign(frame.id, { glass: { ...g, show: v } })} />
+      {g.show ? (
+        <>
+          <SegmentedControl
+            name="Layout"
+            value={Object.entries(glassLayouts).find(([, l]) => l.x === g.x && l.y === g.y && l.width === g.width && l.height === g.height)?.[0] ?? ""}
+            options={[
+              { label: "Left", value: "left-sidebar" },
+              { label: "Right", value: "right-sidebar" },
+              { label: "Window", value: "window" },
+              { label: "Card", value: "card" },
+            ]}
+            onValueChange={(v) => updateDesign(frame.id, { glass: { ...g, ...glassLayouts[v] } })}
+          />
+          <SliderControl name="X" min={0} max={95} step={0.5} unit="%" value={g.x} onValueChange={(v) => set({ x: v })} />
+          <SliderControl name="Y" min={0} max={95} step={0.5} unit="%" value={g.y} onValueChange={(v) => set({ y: v })} />
+          <SliderControl name="Width" min={4} max={100} step={0.5} unit="%" value={g.width} onValueChange={(v) => set({ width: v })} />
+          <SliderControl name="Height" min={4} max={100} step={0.5} unit="%" value={g.height} onValueChange={(v) => set({ height: v })} />
+          <SliderControl name="Corner radius" min={0} max={10} step={0.1} value={g.radius} onValueChange={(v) => set({ radius: v })} />
+          <SliderControl name="Blur" min={0} max={12} step={0.1} value={g.blur} onValueChange={(v) => set({ blur: v })} />
+          <ColorControl name="Tint" hex={g.tint} onValueChange={(v) => set({ tint: v.hex }, "tint")} />
+          <SliderControl name="Tint at top" min={0} max={100} step={1} unit="%" value={g.tintTop} onValueChange={(v) => set({ tintTop: v })} />
+          <SliderControl name="Tint at bottom" min={0} max={100} step={1} unit="%" value={g.tintBottom} onValueChange={(v) => set({ tintBottom: v })} />
+          <SliderControl name="Edge highlight" min={0} max={100} step={1} unit="%" value={g.edge} onValueChange={(v) => set({ edge: v })} />
+        </>
+      ) : null}
+    </PanelSection>
   );
 }
 

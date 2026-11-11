@@ -248,6 +248,17 @@ export function extractGradient(image: ImageData, maxStops = 5): ExtractionResul
     }
   }
 
+  // Photos and soft wallpapers don't follow one axis well: describe them as a mesh of color blobs.
+  const bestConfidence = 1 - best.error / variance;
+  if (bestConfidence < 0.8) {
+    const mesh = fitMesh(px, Math.max(3, Math.min(8, maxStops + 1)));
+    return {
+      model: `Mesh · ${mesh.points.length} blobs`,
+      confidence: mesh.confidence,
+      design: { mode: "mesh", mesh: mesh.points, meshBase: mesh.base, warp: 25, blend: 100, hueOffset: 0, saturation: 100, colorSpace: "oklab" },
+    };
+  }
+
   const PROFILE_BINS = 48;
   let profile = cleanProfile(binProfile(px, best.field, PROFILE_BINS).means);
   const confidence = Math.max(0, Math.min(1, 1 - best.error / variance));
@@ -285,5 +296,53 @@ export function extractGradient(image: ImageData, maxStops = 5): ExtractionResul
     model: "Angular",
     confidence,
     design: { ...common, mode: "free", gradientType: "angular", angle: 0, centerX: 50, centerY: 50, stops: fitted.stops },
+  };
+}
+
+/** Picks the most distinctive cells of a 4×4 grid as soft blobs over the image's mean color. */
+function fitMesh(px: Pixels, count: number) {
+  const G = 4;
+  const sums = Array.from({ length: G * G }, () => [0, 0, 0, 0]);
+  const all = [0, 0, 0];
+  for (let i = 0; i < px.count; i++) {
+    const cell = Math.min(G - 1, Math.floor(px.v[i] * G)) * G + Math.min(G - 1, Math.floor(px.u[i] * G));
+    for (let c = 0; c < 3; c++) {
+      sums[cell][c] += px.lab[i * 3 + c];
+      all[c] += px.lab[i * 3 + c];
+    }
+    sums[cell][3]++;
+  }
+  const mean: Lab = [all[0] / px.count, all[1] / px.count, all[2] / px.count];
+  const cells = sums
+    .map((s, idx) => ({
+      idx,
+      lab: (s[3] ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : mean) as Lab,
+    }))
+    .map((c) => ({ ...c, score: labDistance(c.lab, mean) }));
+  // Greedy: pick cells far from the mean and from each other.
+  const picked: typeof cells = [];
+  while (picked.length < count && picked.length < cells.length) {
+    let best = cells[0], bestScore = -1;
+    for (const c of cells) {
+      if (picked.includes(c)) continue;
+      const sep = picked.length ? Math.min(...picked.map((p) => labDistance(p.lab, c.lab))) : 1;
+      const score = c.score * 0.5 + sep;
+      if (score > bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+    picked.push(best);
+  }
+  const spread = picked.reduce((acc, c) => acc + c.score, 0) / Math.max(1, picked.length);
+  return {
+    base: rgbToHex(oklabToRgb(mean)),
+    confidence: Math.min(0.95, 0.6 + spread),
+    points: picked.map((c) => ({
+      x: Math.round(((c.idx % G) + 0.5) * (100 / G)),
+      y: Math.round((Math.floor(c.idx / G) + 0.5) * (100 / G)),
+      color: rgbToHex(oklabToRgb(c.lab)),
+      radius: 30,
+    })),
   };
 }

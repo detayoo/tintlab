@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { CanvasDotPattern } from "@/toolcraft/ui";
 import { useEditor, type Viewport } from "@/store/editor";
-import type { CanvasNode } from "@/lib/gradient/types";
+import type { CanvasNode, FrameNode } from "@/lib/gradient/types";
 import { FramePreview } from "./frame-preview";
 
 type Drag =
@@ -18,7 +18,8 @@ type Drag =
       startY: number;
       node: { x: number; y: number; width: number; height: number };
     }
-  | { kind: "draw"; startX: number; startY: number; curX: number; curY: number };
+  | { kind: "draw"; startX: number; startY: number; curX: number; curY: number }
+  | { kind: "mesh"; id: string; index: number };
 
 export const MIN_ZOOM = 0.02;
 export const MAX_ZOOM = 8;
@@ -145,6 +146,14 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
       return;
     }
 
+    const meshHandle = target.closest<HTMLElement>("[data-mesh-index]");
+    if (meshHandle && selectedId) {
+      const index = Number(meshHandle.dataset.meshIndex);
+      useEditor.getState().setActiveMeshPoint(index);
+      setDrag({ kind: "mesh", id: selectedId, index });
+      return;
+    }
+
     const handle = target.closest<HTMLElement>("[data-handle]");
     if (handle && selectedId) {
       const node = nodes.find((n) => n.id === selectedId);
@@ -183,6 +192,17 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
     const world = toWorld(e.clientX, e.clientY);
     if (drag.kind === "draw") {
       setDrag({ ...drag, curX: world.x, curY: world.y });
+      return;
+    }
+    if (drag.kind === "mesh") {
+      const node = nodes.find((n) => n.id === drag.id);
+      if (node?.kind !== "frame") return;
+      const px = Math.round(((world.x - node.x) / node.width) * 1000) / 10;
+      const py = Math.round(((world.y - node.y) / node.height) * 1000) / 10;
+      const mesh = node.design.mesh.map((p, i) =>
+        i === drag.index ? { ...p, x: Math.min(110, Math.max(-10, px)), y: Math.min(110, Math.max(-10, py)) } : p,
+      );
+      useEditor.getState().updateDesign(drag.id, { mesh }, { coalesce: `mesh:${drag.id}:${drag.index}` });
       return;
     }
     if (drag.kind === "move") {
@@ -331,6 +351,9 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
         ))}
 
         {selected ? <SelectionOverlay node={selected} zoom={z} showHandles={!drag || drag.kind !== "move"} /> : null}
+        {selected?.kind === "frame" && selected.design.mode === "mesh" && tool === "move" ? (
+          <MeshHandles node={selected} zoom={z} dragging={drag?.kind === "mesh" ? drag.index : null} />
+        ) : null}
 
         {drag?.kind === "draw" ? (
           <div
@@ -353,6 +376,51 @@ export function Canvas({ onDropFiles }: { onDropFiles: (files: File[], at?: { x:
           <p className="rounded-md bg-[color:var(--popover)] px-3 py-1.5 text-xs-plus">Drop to extract its gradient</p>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function MeshHandles({ node, zoom, dragging }: { node: FrameNode; zoom: number; dragging: number | null }) {
+  const active = useEditor((s) => s.activeMeshPoint);
+  const size = 18 / zoom;
+  return (
+    <div className="pointer-events-none absolute" style={{ left: node.x, top: node.y, width: node.width, height: node.height }}>
+      {node.design.mesh.map((p, i) => {
+        const isActive = i === active;
+        return (
+          <React.Fragment key={i}>
+            {isActive ? (
+              <div
+                className="absolute rounded-full border border-dashed"
+                style={{
+                  left: `${p.x}%`,
+                  top: `${p.y}%`,
+                  width: (p.radius / 100) * (node.design.blend / 100) * Math.min(node.width, node.height) * 2,
+                  height: (p.radius / 100) * (node.design.blend / 100) * Math.min(node.width, node.height) * 2,
+                  translate: "-50% -50%",
+                  borderWidth: 1 / zoom,
+                  borderColor: "rgb(255 255 255 / 55%)",
+                }}
+              />
+            ) : null}
+            <div
+              data-mesh-index={i}
+              title={`Point ${i + 1} · drag to move`}
+              className="pointer-events-auto absolute rounded-full"
+              style={{
+                left: `${p.x}%`,
+                top: `${p.y}%`,
+                width: size,
+                height: size,
+                translate: "-50% -50%",
+                background: p.color,
+                cursor: dragging === i ? "grabbing" : "grab",
+                boxShadow: `0 0 0 ${2 / zoom}px #fff, 0 0 0 ${(isActive ? 4 : 2.5) / zoom}px ${isActive ? "var(--selection)" : "rgb(0 0 0 / 35%)"}, 0 ${2 / zoom}px ${8 / zoom}px rgb(0 0 0 / 35%)`,
+              }}
+            />
+          </React.Fragment>
+        );
+      })}
     </div>
   );
 }

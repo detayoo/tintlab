@@ -1,5 +1,6 @@
 import { clamp, hexToRgb, oklabToRgb, rgbToOklab, shiftHue, type RGB } from "./color";
 import type { ColorSpace, GradientDesign, GradientStop } from "./types";
+import { renderMesh, applyGlass } from "./mesh";
 
 export type ResolvedStop = { color: string; rgb: RGB; alpha: number; t: number };
 
@@ -68,7 +69,7 @@ const smoothstep = (e0: number, e1: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-function hash(x: number, y: number): number {
+export function hash(x: number, y: number): number {
   let h = (x * 374761393 + y * 668265263) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   h ^= h >>> 16;
@@ -125,6 +126,12 @@ export type RenderOptions = { grainScale?: number };
 /** Renders a design into an RGBA pixel buffer. Used for both previews and exports. */
 export function renderDesign(design: GradientDesign, width: number, height: number, options: RenderOptions = {}): ImageData {
   const w = Math.max(1, Math.round(width)), h = Math.max(1, Math.round(height));
+  const image = design.mode === "mesh" ? renderMesh(design, w, h, options) : renderBase(design, w, h, options);
+  if (design.glass?.show) applyGlass(image, design);
+  return image;
+}
+
+function renderBase(design: GradientDesign, w: number, h: number, options: RenderOptions): ImageData {
   const image = new ImageData(w, h);
   const data = image.data;
   const grain = (design.grain / 100) * 90 * (options.grainScale ?? 1);

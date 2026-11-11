@@ -1,5 +1,6 @@
 import { formatPosition, resolveStops, type ResolvedStop } from "./render";
 import type { GradientDesign } from "./types";
+import { shiftHue } from "./color";
 
 const colorOf = (s: ResolvedStop) =>
   s.alpha >= 1 ? s.color : `color-mix(in srgb, ${s.color} ${Math.round(s.alpha * 100)}%, transparent)`;
@@ -20,6 +21,15 @@ export function designToCss(design: GradientDesign): string {
     const sky = resolveStops(design.sky, design);
     const ground = resolveStops(design.ground, design);
     return `linear-gradient(${space}180deg, ${list(sky, (t) => t * skyEnd)}, ${list(ground, (t) => groundStart + t * (1 - groundStart))})`;
+  }
+
+  if (design.mode === "mesh") {
+    const blend = design.blend / 100;
+    const blobs = design.mesh.map((p) => {
+      const color = shiftHue(p.color, design.hueOffset, design.saturation / 100);
+      return `radial-gradient(circle at ${p.x}% ${p.y}%, ${color} 0%, transparent ${Math.round(p.radius * blend * 1.6)}%)`;
+    });
+    return [...blobs, shiftHue(design.meshBase, design.hueOffset, design.saturation / 100)].join(", ");
   }
 
   const stops = resolveStops(design.stops, design);
@@ -57,13 +67,32 @@ export function designToCssSnippet(design: GradientDesign, name = "gradient"): s
     design.grain > 0 ? "/* Grain is baked into PNG exports only. */" : null,
     design.gradientType === "diamond" && design.mode !== "horizon" ? "/* Diamond is approximated in CSS. */" : null,
   ].filter(Boolean);
-  return [...notes, `.${className} {`, `  background: ${designToCss(design)};`, `}`].join("\n");
+  const lines = [...notes, `.${className} {`, `  background: ${designToCss(design)};`, `}`];
+  if (design.glass?.show) {
+    const g = design.glass;
+    const hex = g.tint.replace("#", "");
+    const rgb = [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(" ");
+    lines.push(
+      "",
+      `.${className}-glass {`,
+      `  background: linear-gradient(180deg, rgb(${rgb} / ${g.tintTop}%), rgb(${rgb} / ${g.tintBottom}%));`,
+      `  backdrop-filter: blur(${Math.round(g.blur * 10.8)}px) saturate(1.1);`,
+      `  -webkit-backdrop-filter: blur(${Math.round(g.blur * 10.8)}px) saturate(1.1);`,
+      `  border-radius: ${Math.round(g.radius * 10.8)}px;`,
+      `  box-shadow: inset 0 0 0 1px rgb(255 255 255 / ${Math.round(g.edge * 0.6)}%), 0 12px 40px rgb(0 0 0 / 16%);`,
+      `}`,
+      `/* blur / radius assume a ~1080px-tall surface; scale to taste. */`,
+    );
+  }
+  return lines.join("\n");
 }
 
 export function designToTokens(design: GradientDesign) {
   const res = (stops: GradientDesign["stops"]) =>
     resolveStops(stops, design).map((s) => ({ color: s.color, position: formatPosition(s.t), opacity: Math.round(s.alpha * 100) }));
+  const glass = design.glass?.show ? { glass: design.glass } : {};
+  if (design.mode === "mesh") return { mode: design.mode, base: design.meshBase, points: design.mesh, warp: design.warp, ...glass };
   return design.mode === "horizon"
-    ? { mode: design.mode, horizon: design.horizon, sky: res(design.sky), ground: res(design.ground) }
-    : { mode: design.mode, type: design.gradientType, angle: design.angle, stops: res(design.stops) };
+    ? { mode: design.mode, horizon: design.horizon, sky: res(design.sky), ground: res(design.ground), ...glass }
+    : { mode: design.mode, type: design.gradientType, angle: design.angle, stops: res(design.stops), ...glass };
 }

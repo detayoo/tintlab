@@ -2,7 +2,25 @@ import type { GradientStop, GradientType } from "@/toolcraft/ui";
 
 export type { GradientStop, GradientType };
 
-export type GradientMode = "horizon" | "repeating" | "free";
+export type GradientMode = "horizon" | "repeating" | "free" | "mesh";
+
+/** A soft color blob for mesh mode. x / y / radius are % of the frame. */
+export type MeshPoint = { x: number; y: number; color: string; radius: number };
+
+/** A frosted-glass panel composited over the gradient (e.g. an app sidebar). Values in %. */
+export type GlassSettings = {
+  show: boolean;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius: number; // % of the frame's shorter side
+  blur: number; // % of the frame's shorter side
+  tint: string;
+  tintTop: number; // 0..100 opacity at the top edge
+  tintBottom: number; // 0..100 opacity at the bottom edge
+  edge: number; // 0..100 highlight stroke strength
+};
 export type ColorSpace = "srgb" | "oklab";
 
 export type LabelSettings = {
@@ -35,6 +53,11 @@ export type GradientDesign = {
   ground: GradientStop[];
   horizon: number; // 0..100 (% from top)
   softness: number; // 0..100
+  /** Mesh mode. */
+  mesh: MeshPoint[];
+  meshBase: string;
+  warp: number; // 0..100
+  blend: number; // 25..300 (%), global blob size multiplier
   /** Global look. */
   hueOffset: number; // -180..180
   saturation: number; // 0..200 (%)
@@ -42,6 +65,7 @@ export type GradientDesign = {
   colorSpace: ColorSpace;
   randomizeEveryStop: boolean;
   labels: LabelSettings;
+  glass: GlassSettings;
 };
 
 export type FrameNode = {
@@ -88,6 +112,29 @@ export const defaultLabels: LabelSettings = {
   inset: 4,
 };
 
+export const defaultGlass: GlassSettings = {
+  show: false,
+  x: 10,
+  y: 14,
+  width: 21.5,
+  height: 72,
+  radius: 1.6,
+  blur: 4,
+  tint: "#FFFFFF",
+  tintTop: 18,
+  tintBottom: 62,
+  edge: 45,
+};
+
+export const defaultMesh: MeshPoint[] = [
+  { x: 50, y: 4, color: "#A9C6E6", radius: 42 },
+  { x: 92, y: 18, color: "#5D8FD0", radius: 34 },
+  { x: 6, y: 30, color: "#7FA7D9", radius: 30 },
+  { x: 58, y: 62, color: "#C3D7EC", radius: 22 },
+  { x: 14, y: 92, color: "#1D4F9C", radius: 36 },
+  { x: 90, y: 88, color: "#2B66B9", radius: 34 },
+];
+
 export const defaultDesign: GradientDesign = {
   mode: "horizon",
   stops: [
@@ -116,12 +163,17 @@ export const defaultDesign: GradientDesign = {
   ],
   horizon: 45.7,
   softness: 0,
+  mesh: defaultMesh,
+  meshBase: "#3F70B5",
+  warp: 35,
+  blend: 100,
   hueOffset: 0,
   saturation: 100,
   grain: 0,
   colorSpace: "srgb",
   randomizeEveryStop: true,
   labels: defaultLabels,
+  glass: defaultGlass,
 };
 
 export const sizePresets = [
