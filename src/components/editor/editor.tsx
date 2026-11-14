@@ -267,7 +267,7 @@ const SHORTCUTS: [string, string][] = [
 function ShortcutSheet({ onClose }: { onClose: () => void }) {
   return (
     <div
-      className="toolcraft-panel-surface floating-popup-surface pointer-events-auto absolute top-[60px] right-3 z-10 w-72 rounded-lg border p-3"
+      className="toolcraft-panel-surface floating-popup-surface pointer-events-auto absolute top-[60px] right-3 z-10 w-72 rounded-lg border p-3 shadow-2xl [--floating-popup-surface-background:var(--popover)]"
       role="dialog"
       aria-label="Keyboard shortcuts"
     >
